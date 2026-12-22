@@ -12,6 +12,7 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parents[2]
 args = argparse.ArgumentParser()
 args.add_argument('--channel', choices=('chrome', 'msedge', 'chromium'), default='chrome')
+args.add_argument('--release', action='store_true', help='Validate and run the packaged download')
 args.add_argument('--live', choices=('ffa', 'tdm'), help='Let the local bots finish in real time')
 args.add_argument('--field', choices=('quay','court','polar','ridge','arena','forts'), help='Map for a live round')
 opts = args.parse_args()
@@ -233,14 +234,20 @@ def verify(p):
 
 with TemporaryDirectory(prefix='EPEX-') as folder, sync_playwright() as driver:
     doc=Path(folder)/'EPEX isolated 单机.html'
-    shutil.copyfile(root/'EPEX单机版.html',doc)
-    assert list(doc.parent.iterdir())==[doc]
-    bundle=doc.read_bytes()
+    source=root/'EPEX单机版.html'
+    bundle=source.read_bytes()
     clips=list((root/'public/epex/assets/audio/user').glob('*.mp3'))
     keep=[c for c in clips if not c.stem.startswith('head_')]
     assert len(clips)==74 and len(keep)==68
     assert all((b64encode(c.read_bytes()) in bundle)==(c in keep) for c in clips)
     assert b64encode((root/'tools/epex/foley/cup.wav').read_bytes()[44:]) in bundle
+    if opts.release:
+        from package_release import DEST, release_bytes
+        source=DEST/'TRACE.html'
+        assert source.read_bytes()==release_bytes(bundle), 'Unexpected changes in packaged game'
+    shutil.copyfile(source,doc)
+    assert list(doc.parent.iterdir())==[doc]
+    assert doc.read_bytes()==source.read_bytes()
     b=driver.chromium.launch(channel=opts.channel,headless=True,args=['--enable-unsafe-swiftshader','--mute-audio'])
     p=b.new_page(viewport={'width':1366,'height':768}, locale='zh-CN', service_workers='block')
     p.context.set_offline(True)
