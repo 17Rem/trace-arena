@@ -1,0 +1,29 @@
+<dialog id="match-review" class="arena-dialog" aria-labelledby="review-title">
+  <section class="arena-report">
+    <header class="panel-head">
+      <div><div class="trace-kicker"><span></span> TRACKING REPORT</div><h2 id="review-title">跟枪复盘</h2></div>
+      <p id="review-context"></p>
+    </header>
+    <div class="review-total"><strong id="review-duration"></strong><span>开镜或开火时，统计准星附近可见的敌人</span></div>
+    <dl id="review-stats">
+      <div><dt>跟枪率</dt><dd id="review-percent"></dd></div>
+      <div><dt>最长连续</dt><dd id="review-streak"></dd></div>
+      <div><dt>平均偏差</dt><dd id="review-error"></dd></div>
+      <div><dt>反向修正</dt><dd id="review-reverse"></dd></div>
+    </dl>
+    <div id="review-plot" hidden>
+      <div class="review-segments">
+        <button id="review-prev" aria-label="上一段"><i data-icon="arrow"></i></button>
+        <span id="review-target"></span>
+        <button id="review-next" aria-label="下一段"><i data-icon="arrow"></i></button>
+      </div>
+      <div class="trace-legend"><span id="review-period"></span><span>目标</span><span id="review-input">鼠标</span></div>
+      <canvas id="trace-motion" width="1200" height="216" aria-label="横向转速对比。中线上方为向右，下方为向左，虚线为目标，实线为瞄准输入。"></canvas>
+    </div>
+    <p id="review-advice"></p>
+    <footer class="panel-actions">
+      <small>跟枪率按准星落在敌人身上的时间计算。</small>
+      <button class="arena-cta" id="review-close">返回战绩</button>
+    </footer>
+  </section>
+</dialog>

@@ -1,0 +1,171 @@
+import {arsenal,revolverSpec as spec} from './arsenal.mjs'
+
+function revolver(entry,shared,replace){
+  if(shared){
+    entry=replace(entry,'mag: 17, reserve: 85, rpm: 560, dmg: 22, headMul: 42 / 22,',
+      `mag: ${spec.mag}, reserve: ${spec.mag*5}, rpm: ${spec.rpm}, dmg: ${spec.body}, headMul: ${spec.head} / ${spec.body},`)
+    return replace(entry,'reload: 1.30, spread: 0.008, range: 60,',`reload: ${spec.reload}, spread: 0, range: 100,`)
+  }
+  const data=entry.match(/    mag: 17,[\s\S]*?(?=    pose: \{)/)
+  if(!data)throw Error('Pistol data changed')
+  entry=replace(entry,data[0],`    mag: ${spec.mag}, rpm: ${spec.rpm}, reloadTime: ${spec.reload},
+    dmgBody: ${spec.body}, dmgHead: ${spec.head},
+    bulletSpeed: 240, bulletDrop: 10,
+    spreadHip: 0, spreadAds: 0, growthHip: 0, growthAds: 0, spreadMax: 0,
+    unityOptic: true, adsFovScale: 1, adsMoveScale: 1, vmZoom: 46,
+    kickHip: 1.04, kickAds: 0.46, shakePerShot: 0.022, shakeMax: 0.10,
+    vmMuzzleRise: 0.38, vmMuzzleStiff: 980, vmMuzzleDamp: 52,
+    vmMuzzleAds: 0.43, vmAdsStab: 0.96, adsPitchMul: 0.55,
+    camShakeHip: 0.27, camShakeAds: 0.11,
+    shakeAdsMul: 0.46, shakeAdsRot: 0.49, shakeAdsZBoost: 0.52,
+    pattern: makeRecoilPattern({ len: ${spec.mag}, seed: 0x3a7c, climb: 0.83, wobble: 0.055 }),
+    caliber: '重型',
+`)
+  return entry.replaceAll('0.014, -0.145','0.015, -0.218').replace('-0.038, -0.330','-0.066, -0.332')
+}
+
+// Reduce both the local game and shared simulation lists before Vite bundles
+// them. Existing wire and save IDs stay valid. Do not edit the author's tree.
+function table(src,shared,replace){
+  const block=src.match(/export const WEAPONS = \{\n([\s\S]+?)^\};/m)
+  if(!block)throw Error('Missing weapon definitions')
+  const entries=new Map([...block[1].matchAll(/^  (\w+): \{\n[\s\S]*?^  \},/gm)].map(m=>[m[1],m[0]]))
+  const ids=[]
+  const retained=Object.entries(arsenal).map(([id,meta])=>{
+    const key=shared?({vx9:'ar',kx4:'smg'}[id]||id):id
+    ids.push(key)
+    const raw=entries.get(key)
+    if(!raw)throw Error('No weapon data for '+key)
+    const definition=shared
+      ? raw.replace(/name: '[^']+', short: '[^']+'/, "name: '"+meta.name+"', short: '"+meta.name+"'")
+      : raw.replace(/code: '[^']+', name: '[^']+'/, "code: '"+meta.name+"', name: '"+meta.name+"', role: '"+meta.role+"', mode: '"+meta.mode+"'")
+    if(definition===raw)throw Error('Missing weapon label for '+key)
+    if(id==='kx4'&&!shared)return definition.replaceAll('0.006, -0.850','0.006, -0.624')
+    return id==='p9'?revolver(definition,shared,replace):definition
+  })
+  src=replace(src,block[0],'export const WEAPONS = {\n'+retained.join('\n')+'\n};')
+  const update=(name,value)=>{
+    const match=src.match(new RegExp('export const '+name+' = .*?;'))
+    if(!match)throw Error('Missing '+name)
+    src=replace(src,match[0],'export const '+name+' = '+value+';')
+  }
+  update('WEAPON_ORDER',JSON.stringify(ids))
+  if(!shared)update('SKIN_WEAPON_IDS','WEAPON_ORDER.slice()')
+  return src
+}
+
+export function patchWeapons(path,src,replace,splice){
+  const patch=(from,to)=>{src=replace(src,from,to)}
+  const cut=(a,b,value)=>{src=splice(src,a,b,value)}
+  if(path==='range/game/config.js'||path==='shared/pvp.js')return table(src,path==='shared/pvp.js',replace)
+  if(path==='range/game/feel.js'){
+    patch('    const table = w.pattern;', "    this.returnRate=w.id==='p9'?14:5;\n    const table = w.pattern;")
+    patch('const k = 1 - Math.exp(-5.0 * dt);','const k = 1 - Math.exp(-(this.returnRate||5)*dt);')
+  }
+  if(path==='range/game/gun-mesh-batch.js'){
+    patch('function mergeParts(parts) {','export function mergeParts(parts) {')
+  }
+  if(path==='range/game/gun.js'){
+    src="import {buildArms,indexDrum,cycleParts} from 'epex-extra/weapon-models.js';\n"+src
+    patch('import { batchGunMeshes }', 'import { batchGunMeshes, mergeParts }')
+    cut('  const pal = skinPaletteOf(skinId);', '    if (!m.isMeshStandardMaterial) return;',`  const pal = skinPaletteOf(skinId);
+  const painted = new Set();
+  root.traverse(o=>{
+    const m=o.material;
+    if(!o.isMesh || !m || painted.has(m))return;
+    painted.add(m);
+    if(m.trApplyPalette)m.trApplyPalette(apply);
+    else apply(m);
+  });
+  function apply(m){
+`)
+    patch('    m.needsUpdate = true;\n  });\n}\n\nexport function buildGun', '    m.needsUpdate = true;\n  }\n}\n\nexport function buildGun')
+    cut('  const FRAMES = { uzi:', '  if (!b.knife) batchGunMeshes(id, g);',`  if(b.knife) buildKnifeBody(g,M);
+  else buildArms(id,g,M,spec,{cachedGeo,box,rbox,cyl,addReflexSight,
+    addTubeSight,addScope,batchGunMeshes,mergeParts,DOT_TEX,BOLT_KNOB_X});
+`)
+    patch('    if (w.boltTravel) this.boltKick = 1;',`    if (w.boltTravel) this.boltKick = 1;
+    if(this.current==='p9')indexDrum(this.guns.p9);`)
+    patch('      this.pumpWait = 0;\n      this.boltT = 0;\n      this.clearMuzzleSmoke();',
+      `      this.pumpWait = 0;
+      this.boltT = 0;
+      if(id==='p9'){
+        const drum=this.guns[id].userData.revolver;
+        drum.index=0;
+        drum.elapsed=1;
+      }
+      this.clearMuzzleSmoke();`)
+    patch('    if (w.boltTravel && (this.pumpT',`    cycleParts(model,this,dt,state.rounds);
+    if (w.boltTravel && (this.pumpT`)
+    patch('new THREE.TorusGeometry(eyeR, 0.0035, 10, 32)', 'new THREE.TorusGeometry(eyeR, 0.0022, 8, 64)')
+  }
+  if(path==='range/game/sound.js'){
+    patch('    gainScale *= SELF_SHOT_GAIN;\n    if (this.ctx.state',`    gainScale *= SELF_SHOT_GAIN;
+    if(weapon==='p9'&&gainScale>0){
+      this._tone({type:'triangle',f0:177,f1:42,dur:.176,gain:.34*gainScale});
+      this._tone({type:'sine',f0:95,f1:48,dur:.21,gain:.27*gainScale});
+      this._noise({dur:.03,type:'highpass',freq:2800,q:.6,gain:.076*gainScale,when:.093});
+    }
+    if (this.ctx.state`)
+    patch('    const j = 1 + (Math.random() - 0.5) * 0.1;    // ±5% 微变调',
+      "    const j = (weapon==='p9'?.82:weapon==='rk9'?.86:weapon==='tr9'?.93:1)*(1+(Math.random()-.5)*.07);    // ±5% 微变调")
+  }
+  if(path==='range/game/main.js'){
+    src="import {thumbnail} from 'epex-extra/armory.js';\n"+src
+    patch('    const gunState = {\n      reloading: this.reloading,',`    const gunState = {
+      rounds: this.mpKillcamPlay ? null : this.ammo[this.gun.current]?.mag,
+      reloading: this.reloading,`)
+    patch("if (!this.settings.gfx.shells || mapWeaponFromServer(msg.weapon) === 'cr7') return;",
+      "if (!this.settings.gfx.shells || ['p9','cr7'].includes(mapWeaponFromServer(msg.weapon))) return;")
+    patch('    if (this.settings.gfx.shells) {\n      const carry = new THREE.Vector3(this.player.vel.x,',
+      "    if (id!=='p9' && id!=='cr7' && this.settings.gfx.shells) {\n      const carry = new THREE.Vector3(this.player.vel.x,")
+    src="import {gunId,savedPair,statRows} from 'epex-extra/arsenal.mjs';\n"+src
+    patch('    d.skinMap = {};',`    [d.slot1,d.slot2]=savedPair([d.slot1,d.slot2]);
+    d.weapon=d.weapon==='kn'?'kn':gunId(d.weapon,d.slot1);
+    d.skinMap = {};`)
+    patch("w.name.replace(w.code + ' ', '')}</span>",'w.role}</span>')
+    patch("w.name.replace(w.code + ' ', '')} · ${w.kind}",'w.kind} · ${w.mode}')
+    patch('              ${statLine(w)}','              ${thumbnail(id)}')
+    patch('`${kw.code} ${kw.name}`','kw.name')
+    patch('`${w.code} ${w.name}`','w.name')
+    // Centre and fit the rotating model to the live panel, including phone
+    // rotations. Wheel zoom still operates independently on the camera.
+    patch('    p.camera.updateProjectionMatrix();\n  }\n\n  renderSkinPreview() {',`    p.camera.updateProjectionMatrix();
+    this._frameWeapon(p);
+  }
+
+  _frameWeapon(p) {
+    if(!p.gunSize)return;
+    const {x,y,z}=p.gunSize, span=Math.hypot(x,z);
+    const height=4.6*Math.tan(p.camera.fov*Math.PI/360);
+    const margin=p.gunId==='kn'?.66:Math.min(.85,.52+Math.max(0,p.camera.aspect-1.45)*.38);
+    const fit=Math.min(.825*p.camera.aspect*height/span,margin*height/(y+.16*span));
+    p.holder.scale.setScalar(fit);
+  }
+
+  renderSkinPreview() {`)
+    patch("    const canvas = $('skin-preview');\n    if (!p || !canvas) return;\n    const box = canvas.parentElement;",
+      "    const canvas = $('skin-preview');\n    if (!p || !canvas) return;\n    const box = canvas;")
+    cut('      const s = 0.66 / (Math.max(size.x, size.y, size.z) || 1);','      p.gun = gun;',`      gun.position.copy(center).multiplyScalar(-1);
+      p.holder.add(gun);
+      p.gunSize=size;
+      p.holder.rotation.set(.125,Math.PI/2+.28,0);
+      p.idleT=0;
+`)
+    patch('      p.gunId = id;','      p.gunId = id;\n      this._frameWeapon(p);')
+    patch('    this._attachPreviewDrag(canvas, this._skinPrev);',`    this._attachPreviewDrag(canvas, this._skinPrev);
+    if(typeof ResizeObserver!=='undefined') {
+      const sync=new ResizeObserver(()=>{
+        if(canvas.clientWidth && canvas.clientHeight)this._syncSkinPreviewSize();
+      });
+      sync.observe(canvas);
+      this._skinPrev.resizeObserver=sync;
+    }`)
+    patch('if (sp.idleT > 2) sp.holder.rotation.y += dt * 0.8;', 'if(sp.idleT>3)sp.holder.rotation.y+=dt*.38;')
+    patch('renderer.toneMappingExposure = 1.15;\n    const scene = new THREE.Scene();\n    scene.add(new THREE.HemisphereLight(0xbcd2dc, 0x23282a, 2.4));',
+      'renderer.toneMappingExposure = 1.28;\n    const scene = new THREE.Scene();\n    scene.add(new THREE.HemisphereLight(0xe3f4ff,0x788da2,2.75));')
+    cut('      // 后坐力显示值 =','      const renderCats =','')
+    cut('    const ids = SKIN_WEAPON_IDS;', '    el.innerHTML = rows.map(', '    const rows=statRows(w,WEAPONS);\n')
+  }
+  return src
+}

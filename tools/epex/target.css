@@ -1,0 +1,102 @@
+/* Reuse the lobby's type, colours and portrait-to-landscape viewport. */
+#menu #operator-pop {
+  --gap:clamp(12px,2.4vh,20px);
+  width:min(816px,94vw)!important;max-height:96vh!important;
+  padding:clamp(16px,3vh,26px);gap:var(--gap);
+  background:linear-gradient(125deg,#102538,#0b1929 62%);border:1px solid #6796b461;
+  border-radius:16px!important;clip-path:none;box-shadow:0 20px 100px #0009;
+}
+#menu #operator-pop .pop-close {
+  position:absolute;top:12px;right:14px;bottom:auto;left:auto;margin:0;transform:none;
+  display:grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;line-height:1;
+  border:1px solid #a6d8f632;background:#142638;color:#deedf5
+}
+#menu #operator-pop .pop-close:hover {color:var(--mint);border-color:var(--mint)}
+#menu #target-title {display:flex;align-items:center;gap:12px;font-size:21px;letter-spacing:.06em}
+#target-title::before {content:'';height:18px;width:4px;background:var(--mint);border-radius:2px}
+#menu #target-title small {color:var(--bluegrey);font-size:11px;letter-spacing:.18em;margin:3px 0 0}
+#operator-pop .op-grid {
+  display:grid;grid-template-columns:minmax(0,.83fr) minmax(0,1fr)!important;
+  align-items:stretch;gap:clamp(15px,2.4vw,28px);min-height:0
+}
+#operator-pop .op-form {display:flex;flex-direction:column;gap:12px;min-width:0;justify-content:center;padding:6px 0}
+.tp-label {display:flex;justify-content:space-between;align-items:center;color:#f3f7fb;font-size:15px;font-weight:700}
+.tp-label b {font-size:12px;letter-spacing:.06em;color:var(--bluegrey)}
+#botcolor-row {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:8px}
+#botcolor-row .swatch {
+  width:100%;height:46px;background:#081523;border-radius:9px!important;min-height:0;
+  cursor:pointer;border:1px solid #81b5dc3d;transition:background .16s,border-color .16s
+}
+#botcolor-row .swatch i {width:23px;height:23px;box-shadow:inset 1px 2px 2px #ffffff33,inset -1px -2px 2px #0002}
+#botcolor-row .swatch.on i {outline:1px solid white;outline-offset:3px}
+#operator-pop .op-outfit-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;order:0}
+#operator-pop .op-outfit {
+  position:relative;min-width:0;min-height:0;padding:13px 10px 12px 41px;gap:4px;
+  border:1px solid #9bbbd038;background:#0a1928;border-radius:10px!important;
+  display:flex;justify-content:center;align-items:flex-start;flex-direction:column
+}
+#operator-pop .op-outfit b {font-size:14px;color:#e8f1f9}
+#operator-pop .op-outfit span {font-size:11px;line-height:1.45;color:#9db5ca;letter-spacing:0}
+#operator-pop .op-outfit::before {
+  content:'';position:absolute;left:13px;top:16px;height:17px;width:17px;
+  background:radial-gradient(circle at 34% 20%,#fff6,transparent 55%),var(--ball,var(--target-ink));
+  box-shadow:inset -2px -3px 5px #03112435,0 0 0 1px #ffffff25;
+  border-radius:50%
+}
+#operator-pop [data-outfit=pearl] {--ball:#fff9e8}
+#operator-pop [data-outfit=gold] {--ball:#ffdf54}
+#operator-pop [data-outfit=slate] {--ball:#414e67}
+#operator-pop .op-outfit.on,#botcolor-row .swatch.on {border-color:var(--mint);background:#64ecce15}
+#operator-pop .op-outfit:hover,#botcolor-row .swatch:hover {border-color:#76f4dcab}
+#operator-pop .op-outfit.on b {color:var(--mint)}
+.tp-mate {font-size:12px;color:#aac2d7;display:flex;align-items:center;gap:8px;margin-top:8px}
+.tp-mate i {width:9px;height:9px;background:#30bcff;border-radius:50%}
+#operator-pop .op-preview {
+  align-items:stretch;justify-content:center;gap:9px;padding:4px 12px 13px;
+  border:1px solid #88b1ce2e;border-radius:12px;
+  background:radial-gradient(ellipse at 50% 35%,#24425988,transparent 70%),
+    linear-gradient(#8aced306 1px,transparent 1px) center/28px 28px,
+    linear-gradient(90deg,#8aced306 1px,transparent 1px) center/28px 28px,#071423
+}
+#operator-pop #bot-preview {
+  width:100%!important;height:clamp(260px,43vh,364px)!important;display:block;flex:none;
+  min-height:0;max-height:none;background:transparent;border:0;touch-action:none
+}
+#operator-pop .op-preview span {font-size:11px;text-align:center;color:#99b2c9;letter-spacing:.04em}
+.tp-angles {display:flex;gap:4px;padding:3px;border-radius:9px;align-self:center;width:min(100%,290px);background:#030e19b3}
+.tp-angles button {
+  color:#bdd0e1;cursor:pointer;font-size:13px;font-weight:600;border:0;letter-spacing:.04em;
+  flex:1;min-width:0;min-height:0;background:transparent;padding:0;height:32px;border-radius:7px
+}
+.tp-angles button[aria-pressed=true] {background:#254456;color:var(--mint)}
+#operator-pop button:focus-visible {outline:2px solid var(--mint);outline-offset:2px}
+@media (max-width:720px),(max-height:545px) {
+  #menu #operator-pop {padding:13px 16px;gap:10px;width:min(756px,96vw)!important;max-height:97vh!important}
+  #menu #operator-pop .pop-close {width:30px;height:30px;right:10px;top:6px;bottom:auto}
+  #menu #target-title {font-size:16px;gap:9px}
+  #menu #target-title small {font-size:9px}
+  #operator-pop .op-grid {grid-template-columns:1fr 1fr!important;gap:14px}
+  #operator-pop .op-form {gap:8px;padding:0}
+  #operator-pop .tp-label {font-size:13px}
+  #botcolor-row {gap:4px;margin-bottom:0}
+  #botcolor-row .swatch {height:37px}
+  #botcolor-row .swatch i {width:18px;height:18px}
+  #operator-pop .op-outfit-list {gap:5px}
+  #operator-pop .op-outfit {padding:7px 3px 7px 31px;gap:2px}
+  #operator-pop .op-outfit::before {left:9px;top:9px;width:14px;height:14px}
+  #operator-pop .op-outfit b {font-size:12px}
+  #operator-pop .op-outfit span {font-size:10px}
+  #operator-pop .op-preview {padding:0 8px 7px;gap:4px}
+  #operator-pop #bot-preview {height:clamp(130px,calc(90vh - 112px),300px)!important}
+  .tp-angles button {height:27px;font-size:11px}
+  #operator-pop .op-preview span,.tp-mate {font-size:10px;letter-spacing:0;margin-top:0}
+}
+@media (max-width:572px),(max-height:333px) {
+  #menu #operator-pop {padding:9px 12px;gap:8px}
+  #operator-pop .op-grid {gap:9px}
+  #operator-pop .op-form {gap:6px}
+  #operator-pop .op-outfit {min-height:39px;align-items:center;padding:6px 4px 6px 19px}
+  #operator-pop .op-outfit::before {top:calc(50% - 7px);left:13%}
+  #operator-pop .op-outfit span {display:none}
+  #operator-pop #bot-preview {height:clamp(108px,calc(90vh - 105px),250px)!important}
+}

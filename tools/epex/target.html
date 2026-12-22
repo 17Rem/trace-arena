@@ -1,0 +1,23 @@
+<div class="menu-pop hidden" id="operator-pop" role="dialog" aria-labelledby="target-title">
+  <button class="pop-close" type="button" aria-label="关闭">✕</button>
+  <h3 id="target-title">靶标外观 <small>TARGET</small></h3>
+  <div class="op-grid">
+    <div class="op-form">
+      <div class="tp-label">靶身颜色 <b id="target-paint"></b></div>
+      <div class="swatch-row" id="botcolor-row" aria-label="靶身颜色"></div>
+      <div class="tp-label">头球颜色</div>
+      <div class="op-outfit-list" id="outfit-row"></div>
+      <div class="tp-mate"><i></i>团队竞技的队友固定为蓝色</div>
+    </div>
+    <div class="op-preview">
+      <canvas id="bot-preview" width="380" height="460" aria-label="拖动旋转靶标"></canvas>
+      <div class="tp-angles" role="group" aria-label="预览朝向">
+        <button type="button" data-view="auto" aria-pressed="true">自转</button>
+        <button type="button" data-view="front" aria-pressed="false">正面</button>
+        <button type="button" data-view="side" aria-pressed="false">侧面</button>
+        <button type="button" data-view="back" aria-pressed="false">背面</button>
+      </div>
+      <span>可拖动旋转 · 命中区域为靶身和头球</span>
+    </div>
+  </div>
+</div>

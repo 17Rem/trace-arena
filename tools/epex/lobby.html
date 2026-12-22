@@ -1,0 +1,62 @@
+<div class="trace-lobby">
+  <header class="trace-head">
+    <div class="trace-brand" aria-label="循迹 TRACE">
+      <svg viewBox="0 0 76 58" aria-hidden="true">
+        <path d="M0 9h73l-9 12H8zM25 25h16L22 52H7zm20 0h15L41 52H26z" fill="currentColor"/>
+        <path d="M0 9h24l-9 12H8z" fill="#ffac52"/>
+      </svg>
+      <div>TRACE</div><span>循迹</span>
+    </div>
+    <nav class="menu-head-right trace-tools">
+      <div id="head-btn-col">
+        <button id="menu-news" class="micro" title="本机战绩"><i data-icon="chart"></i><span>本机战绩</span></button>
+        <button id="btn-settings" class="micro" title="游戏设置"><i data-icon="settings"></i><span>游戏设置</span></button>
+        <button id="menu-fullscreen" class="micro" aria-label="进入全屏" title="全屏"><i data-icon="full"></i><span id="menu-fs-label">全屏</span><small hidden id="menu-fs-sub"></small></button>
+      </div>
+      <div class="trace-identity">
+        <button id="trace-badge" type="button" aria-label="切换本地徽章" title="切换徽章">
+          <svg viewBox="0 0 56 60" aria-hidden="true">
+            <path d="M28 1 54 13v29L28 59 2 42V13Z" fill="#0a1927" stroke="currentColor" stroke-width="2"/>
+            <path d="M28 6 49 16v24L28 53 7 40V16Z" fill="currentColor" opacity=".26"/>
+            <g class="badge-art">
+              <path d="m7 37 14-22 6 10 5-8 17 23-21 13z" fill="currentColor"/>
+              <path d="m15 37 6-10 7 9 4-8 10 12-14 9z" fill="#142433"/>
+              <path d="M9 34 21 15l5 8-6-2-3 7z" fill="#fff7db"/>
+              <circle cx="39" cy="17" r="4.5" fill="#ffae56"/>
+            </g>
+            <path d="M18 41h20l-10 6z" fill="currentColor"/>
+          </svg>
+        </button>
+        <div id="menu-account-slot">
+          <label><input id="menu-nick" maxlength="18" autocomplete="off" spellcheck="false" aria-label="游戏昵称" title="点击修改游戏昵称" placeholder="游戏昵称"><i data-icon="edit"></i></label>
+          <small>本地 ID <b id="trace-id"></b></small>
+        </div>
+      </div>
+    </nav>
+  </header>
+  <section class="trace-rail">
+    <div class="trace-kicker"><span></span> OFFLINE ARENA</div>
+    <h1>单人竞技</h1>
+    <p>击杀回满护甲，阵亡后 3 秒复活。</p>
+    <div class="trace-modes" aria-label="选择对战模式">
+      <button data-mode="ffa" aria-pressed="true"><i data-icon="cross"></i><b>个人竞技</b><small>各自为战</small></button>
+      <button data-mode="tdm" aria-pressed="false"><i data-icon="versus"></i><b>团队竞技</b><small>蓝红对抗</small></button>
+    </div>
+    <div class="trace-launch">
+      <button id="menu-solo-game" type="button" class="arena-cta" aria-label="单人竞技 · 对局设置">对局设置<i data-icon="arrow"></i></button>
+      <button id="menu-watch" type="button"><i data-icon="eye"></i>机器人观战</button>
+    </div>
+    <div class="trace-preset"><i data-icon="target"></i><span id="preset-summary"></span></div>
+  </section>
+  <div class="trace-lane"><b>01</b><div>暮光平台<small>TWILIGHT DECK</small></div></div>
+  <nav class="menu-nav trace-dock">
+    <button id="menu-solo"><i data-icon="target"></i><span>自由靶场<small>RANGE</small></span></button>
+    <button id="menu-skins"><i data-icon="brush"></i><span>武器皮肤<small>WEAPONS</small></span></button>
+    <button id="menu-operator"><i data-icon="user"></i><span>靶标外观<small>TARGET</small></span></button>
+    <div class="trace-record"><div><b id="local-count">0</b> 场</div><div><b id="local-kills">0</b> 击杀</div></div>
+  </nav>
+  <div hidden>
+    <b id="mp-net-dot"></b><span id="mp-net-text"></span><span id="mp-online"></span><span id="mp-room-count"></span>
+    <button id="btn-mp-refresh-status"></button><button id="btn-mp-online"></button><button id="btn-mp-offline"></button>
+    <button id="menu-play"></button><button id="menu-create"></button><button id="menu-rooms"></button>
+  </div>

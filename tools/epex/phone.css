@@ -1,0 +1,75 @@
+@media (pointer:coarse) and (orientation:portrait) {
+  html:not(.trace-ready) body { visibility:hidden }
+}
+html.trace-turned { overflow:clip;touch-action:auto }
+html.trace-turned.touch-mode :is(.drawer-body, .tune-nav, .sight-inspector, input[type=range],
+  .menu-pop, .overlay, .arena-dialog, .screen) {touch-action:none}
+html.trace-turned body {
+  position:fixed;
+  top:0;
+  left:100%;
+  width:var(--trace-width);
+  height:var(--trace-height);
+  transform-origin:top left;
+  transform:rotate(90deg);
+  overscroll-behavior:none;
+  -webkit-text-size-adjust:100%;
+}
+/* A modal dialog sits in the browser top layer, outside the body's transform. */
+html.trace-turned dialog.arena-dialog[open] {
+  inset:50% auto auto 50%;
+  margin:0;
+  transform:translate(-50%,-50%) rotate(90deg);
+}
+html.touch-mode #menu .trace-lobby {
+  padding-left:max(var(--pad),env(safe-area-inset-left,0px));
+  padding-right:max(var(--pad),env(safe-area-inset-right,0px));
+}
+/* Leave room for the launch button even with a browser toolbar present. */
+@media (min-width:540px) and (max-height:525px) and (orientation:landscape) {
+  html.touch-mode #menu #solo-pop {
+    width:min(840px,96vw)!important;max-height:calc(100dvh - 12px)!important;
+    padding:12px 15px;gap:10px;
+  }
+  #solo-pop .cr-form {
+    display:grid;grid-template-columns:minmax(0,1.22fr) minmax(222px,1fr);
+    gap:7px 17px;align-items:center
+  }
+  #solo-pop .cr-form>* {min-width:0}
+  #solo-pop .cr-form .mp-row {gap:6px}
+  #solo-pop .cr-range-wrap {min-width:0;gap:4px}
+  #solo-pop .cr-range {min-width:0}
+  #solo-pop .cr-range-val {flex-basis:39px}
+  #solo-pop .mp-lab {flex-basis:55px}
+  #solo-pop .chip-row {flex-wrap:nowrap}
+  #solo-pop .chip-row .chip {flex:1;padding:8px 0;letter-spacing:0;min-width:0}
+  #solo-pop .cr-hint {font-size:11px;line-height:1.55;color:#b8c9d7;text-align:left}
+  #solo-pop #sg-map {
+    grid-area:1/1/6/2;
+    grid-template-rows:32px repeat(2,clamp(66px,19.5dvh,90px));
+  }
+  #solo-pop #sg-map .field-card {padding:5px 6px}
+  #sg-map .field-card i {font-size:7px}
+  #sg-map .field-card small {font-size:9px}
+  #solo-pop #sg-start {padding-block:9px;min-height:38px}
+  #menu #solo-pop .pop-close {top:3px;right:6px;width:32px;height:32px;min-height:0;line-height:1;padding:0}
+  #solo-pop h3 {padding-bottom:0;font-size:17px;line-height:1.35}
+}
+@media (min-width:540px) and (max-width:700px) and (max-height:525px) {
+  #solo-pop .cr-form {column-gap:10px}
+  #solo-pop #sg-map .field-card small {display:none}
+  #solo-pop #sg-map .field-card b {font-size:11px;letter-spacing:0}
+  #solo-pop .chip-row .chip {font-size:12px}
+}
+@media (min-width:540px) and (max-height:355px) {
+  html.touch-mode #menu #solo-pop {padding:9px 12px;gap:6px}
+  #solo-pop .cr-form {row-gap:4px}
+  #solo-pop .chip-row .chip {padding-block:5px}
+  #solo-pop .cr-hint {line-height:1.36}
+}
+@media (max-height:460px) and (orientation:landscape) {
+  html.touch-mode #menu .trace-lobby {
+    min-height:0;
+    padding-block:max(.7em,env(safe-area-inset-top,0px)) max(.7em,env(safe-area-inset-bottom,0px));
+  }
+}

@@ -1,0 +1,23 @@
+<dialog id="armory" class="arena-dialog" aria-labelledby="kit-title">
+  <section class="kit-page">
+    <header class="panel-head">
+      <div><div class="trace-kicker"><span></span> LOADOUT</div><h2 id="kit-title">选择配装</h2></div>
+      <p id="kit-context"></p>
+    </header>
+    <div class="kit-carry" aria-label="选择要编辑的枪位">
+      <button data-slot="0"><em>1</em><span>主武器<b></b></span><img alt=""></button>
+      <button id="kit-swap" aria-label="交换主副武器" title="交换主副武器"><i data-icon="switch"></i></button>
+      <button data-slot="1"><em>2</em><span>副武器<b></b></span><img alt=""></button>
+    </div>
+    <div class="kit-label kit-picker"><b id="kit-slot-title">选择主武器</b><small id="kit-spec" aria-live="polite"></small></div>
+    <div id="kit-weapons" aria-labelledby="kit-slot-title"></div>
+    <div class="kit-label"><b>战术技能</b><small id="kit-bind"></small></div>
+    <div id="kit-abilities" aria-label="战术技能"></div>
+    <p id="kit-tip" aria-live="polite"></p>
+    <footer class="panel-actions">
+      <button id="kit-back">返回设置</button>
+      <small id="kit-hint">阵亡或复活保护时按 <kbd>B</kbd> 换配装</small>
+      <button id="kit-deploy" class="arena-cta"><span>开始对局</span><i data-icon="arrow"></i></button>
+    </footer>
+  </section>
+</dialog>

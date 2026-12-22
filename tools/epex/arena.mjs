@@ -1,0 +1,223 @@
+// Offline gameplay changes are applied only to the in-memory build.
+// The renderer and sight tests consume seconds. Replay events use milliseconds.
+export const smokeSeconds=8
+export function patchArena(path,source,replace,splice){
+  const patch=(a,b)=>{source=replace(source,a,b)}
+  const cut=(a,b,c='')=>{source=splice(source,a,b,c)}
+  if(path==='shared/pvp.js'){
+    patch('spawnProtectMs: 1800','spawnProtectMs: 3000')
+    cut('  respawnMs: 5000,','\n','  respawnMs: 3000,')
+    patch("export function rollLoadouts() {", "export function rollLoadouts(pool=ABILITY_POOL) {")
+    patch('shuffle([...ABILITY_POOL])','shuffle([...pool])')
+  }
+  if(path==='range/game/abilities.js'){
+    source="import {STIM} from 'epex-extra/stim.mjs';\n"+source
+    patch('export const ABILITIES = {', 'export const ABILITIES = {\n  stim:STIM,')
+    patch('mat, time, dur: 14 }',`mat, time, dur: ${smokeSeconds} }`)
+    patch('发射烟雾弹，落地散成三团烟',`落地散成三团烟，每团持续 ${smokeSeconds} 秒`)
+  }
+  if(path==='range/game/grapple.js'){
+    patch("const equipped = g.settings.ability === 'grapple';","const equipped=g.abilityId()==='grapple';")
+  }
+  if(path==='range/game/player.js'){
+    patch('    if (ads) maxSpeed *= 0.70;', '    if (ads) maxSpeed *= opts.adsMoveScale ?? 0.70;\n    maxSpeed*=this.stimFactor||1;')
+  }
+  if(path==='range/game/killcam.js'){
+    // Leave half a second after the lethal hit in the three-second replay.
+    patch('const LEAD_MS = 2400;', 'const LEAD_MS = 1750;')
+    patch('const SWITCH_MS = 740;', 'const SWITCH_MS = 510;')
+    patch('const REVEAL_MS = 200;', 'const REVEAL_MS = 145;')
+    patch('const FADE_MS = 300;', 'const FADE_MS = 150;')
+  }
+  if(path!=='range/game/main.js')return source
+  // The protection timer uses simulation time. Looking around, switching
+  // guns and editing the loadout must neither spend nor renew it.
+  patch('  openDeathLoadout() {\n    if (this.state !== \'playing\' || !this.mpActive || this.player.alive) return;',`  canEquip(){
+    return !this.watching && this.state==='playing' && this.mpActive &&
+      (!this.player.alive || (this.mpLocalSim && this.player.spawnProtect>0));
+  }
+  dropProtection(){
+    if(this.mpLocalSim && this.player.spawnProtect>0){
+      this.player.spawnProtect=0;
+      this.hud.setSpawnShield(0);
+    }
+  }
+  openDeathLoadout() {
+    if(!this.canEquip())return;`)
+  patch("if (e.code === 'KeyB' && this.state === 'playing' && this.mpActive\n          && !this.player.alive && !this.uiOpen()) {",
+        "if (e.code === 'KeyB' && this.canEquip() && !this.uiOpen()) {")
+  patch("    $('death-loadout')?.addEventListener('click', () => this.openDeathLoadout());",
+    "    for(const id of ['death-loadout','spawn-edit'])$(id)?.addEventListener('click',()=>this.openDeathLoadout());")
+  patch("    const moveRes = p.update(dt, input, {",`    const beforeX=p.pos.x,beforeY=p.pos.y,beforeZ=p.pos.z;
+    const moveRes = p.update(dt, input, {`)
+  patch('    if (moveRes.stepped && p.slideT <= 0)',`    if(p.spawnProtect>0 && (Math.abs(input.fwd)+Math.abs(input.side)>.01 || input.jump ||
+      input.wheelPulse || Math.abs(p.pos.x-beforeX)+Math.abs(p.pos.z-beforeZ)+Math.abs(p.pos.y-beforeY)>.0005))
+      this.dropProtection();
+    if (moveRes.stepped && p.slideT <= 0)`)
+  patch('    const firedYaw = this.player.yaw + this.feel.yaw;\n    const firedPitch = this.player.pitch + this.feel.pitch;\n    // 连发枪',
+    '    this.dropProtection();\n    const firedYaw = this.player.yaw + this.feel.yaw;\n    const firedPitch = this.player.pitch + this.feel.pitch;\n    // 连发枪')
+  patch('      this.stats.shots++; reportShot(this,this.player);','      this.dropProtection();\n      this.stats.shots++; reportShot(this,this.player);')
+  patch('this.feel.yaw += 7.5 * Math.PI / 180 * scale;', 'this.dropProtection();\n    this.feel.yaw += 7.5 * Math.PI / 180 * scale;')
+  patch('    const res = this.player.damage(dmg);','    if(this.mpLocalSim && (this.watching || this.player.spawnProtect>0))return;\n    const res = this.player.damage(dmg);')
+  source=source.replaceAll('if(this._goalMet || !bot.alive)return;','if(this._goalMet || !bot.alive || (this.mpLocalSim && bot.spawnProtect>0))return;')
+  patch('    if (this.mpLocalSim) p.spawnProtect = MATCH.spawnProtectMs / 1000;',
+    '    if(this.mpLocalSim){p.spawnProtect=MATCH.spawnProtectMs/1000;this.hud.setSpawnShield(p.spawnProtect);}')
+  // Keep ADS sprint and bob rules. Only the weapon's walking multiplier varies.
+  patch('      ads: this.aiming && !this.grapple.active,',
+    '      ads: this.aiming && !this.grapple.active,\n      adsMoveScale: WEAPONS[this.settings.weapon]?.adsMoveScale,')
+  for(const key of ['id','kind']){
+    patch(`${key} === 'smoke' ? 14000`,`${key} === 'smoke' ? ${smokeSeconds*1000}`)
+  }
+  source="import {useStim,botPool,kitPool,botStim,stimHud} from 'epex-extra/stim.mjs';\n"+source
+  // Reset any exit animation before releasing the actor on map changes.
+  patch('      this.scene.remove(b.group);',
+    '      b.clearPhysicsRagdoll();\n      this.scene.remove(b.group);')
+  patch('  uiOpen() {','  uiOpen() {\n    if(this.traceModal)return true;')
+  patch('    const onMouseDown = (e) => {','    const onMouseDown = (e) => {\n      if(this.traceModal)return;')
+  patch("      } else if (this.state === 'playing' && !this.testMode && !this.menuOpen) {",
+    "      } else if (this.state === 'playing' && !this.testMode && !this.menuOpen && !this.traceModal) {")
+  patch("!t.closest('.menu-nav')","!t.closest('.menu-nav, .trace-rail, .arena-dialog')")
+  patch('    this._mpLastSrvWeapon = null;\n    this.setMap(prevMap);','    this._mpLastSrvWeapon=null;this.lobby?.sync();\n    this.setMap(prevMap);')
+  patch('  updatePlaying(dt, now) {','  updatePlaying(dt, now) {\n    if(this.traceModal)return;')
+  patch('  simulatePlaying(dt, now) {','  simulatePlaying(dt, now) {\n    const originalYaw=this.player.yaw;')
+  patch('    // 移动输入：全部走可自定义绑定（每动作两键）',
+    '    const inputTurn=originalYaw-p.yaw;\n    // 移动输入：全部走可自定义绑定（每动作两键）')
+  patch('    // 跟枪误差\n    if (this.firing) {','    // Training keeps its original range score.\n    if (!this.mpLocalSim && this.firing) {')
+  patch('    updateLabels(this);','    updateLabels(this);\n    if(this.mpLocalSim)this.review.step(dt,inputTurn);')
+  patch('    this.menuOpen = true;\n    this.firing = false;', '    this.menuOpen = true;this.review?.cut();\n    this.firing = false;')
+  patch("    const held = !climbing && ((this.state === 'playing' && this.player.alive",
+    "    const held = !this.uiOpen() && !climbing && ((this.state === 'playing' && this.player.alive")
+  patch("      if (this.state === 'playing' && this.player.alive && !climbing) this._abilityFire();",
+    "      if (!this.uiOpen() && this.player.alive && !climbing) this._abilityFire();")
+  patch("      ['ability', '战术技能（按住）'],","      ['ability', '战术技能'],")
+  patch('  mpShowLoadouts(loadouts, local = false) {','  mpShowLoadouts(loadouts, local = false) {\n    if(local && this.mpLocalSim)return this.armory.open(true);')
+  patch('      const localPick = !!this._loadoutLocal;', '      if(this.mpLocalSim)return;\n      const localPick = !!this._loadoutLocal;')
+  patch("  abilityId() { return ABILITIES[this.settings.ability] ? this.settings.ability : 'smoke'; }",
+    `  abilityId() {
+    const id=this.mpLocalSim?this.matchKit?.ability:this.settings.ability;
+    if(this.mpLocalSim && this.mpMode!=='tdm' && id==='dome')return 'stim';
+    return ABILITIES[id]?id:'smoke';
+  }`)
+  patch('  abilityCdLeft() { return Math.max(0, this.abilityCdUntil - performance.now()) / 1000; }',
+    '  abilityCdLeft() { return Math.max(this.player.stimCd||0, (this.abilityCdUntil-performance.now())/1000); }')
+  patch('    this.pollPad(dt);\n    const queued = this._queuedWeaponSwitch;',
+    '    this.pollPad(dt);\n    useStim(this,dt);\n    const queued = this._queuedWeaponSwitch;')
+  patch('      this.keys.add(e.code);', `      if(!e.repeat && this.settings.keys.ability.includes(e.code))this._stimTap=true;
+      this.keys.add(e.code);`)
+  patch("    if (this.abilityId() === 'grapple') return;",
+    "    if (this.abilityId() === 'grapple' || this.abilityId()==='stim') return;")
+  patch('  _abilityFire() {',"  _abilityFire() {\n    if(this.abilityId()==='stim')return;")
+  patch("    const el = $('ability-slot');","    const el = $('ability-slot');\n    if(this.abilityId()==='stim')return stimHud(this,el);")
+  patch('    const fresh = () => rollServerLoadouts().map(', '    const fresh = () => rollServerLoadouts(kitPool(this.mpMode)).map(')
+  patch('      b.ability = ABILITY_ORDER[i % ABILITY_ORDER.length];',
+    '      const skills=botPool(this.mpMode); b.ability=skills[i%skills.length];')
+  patch('    const kind = b.ability;\n    const cd = ABILITIES[kind]?.cd || 12;',
+    `    const kind=b.ability;
+    if(kind==='stim'){botStim(b,dist);return;}
+    if(kind==='dome' && this.mpMode!=='tdm')return;
+    const cd=ABILITIES[kind]?.cd||12;`)
+  patch("    this._localRecNext = 0;\n    this.mpStopEndCountdown();",
+    "    this._localRecNext=0;this.abilityCdUntil=0;this._abilityRelease();\n    this.mpStopEndCountdown();")
+  patch('    this.resetAmmo();\n    this.slots = [\'vx9\', \'kx4\'];\n    this.activeSlot = 0;\n    this.settings.weapon = this.slots[0];\n    this.setWeapon(this.slots[0], true);\n    this.mpClearRemotes();',
+    `    this.matchKit=this.armory.selection(this.mpMode);
+    this.review.begin();
+    this.slots=[...this.matchKit.guns];this.activeSlot=0;
+    this.resetAmmo();
+    this.settings.weapon=this.slots[0];this.setWeapon(this.slots[0],true);
+    this.mpClearRemotes();`)
+  patch("    $('sg-start')?.addEventListener('click', () => {", "    this.deployLocal = () => {")
+  patch("      this.audio.ui();\n    });\n\n    /* 游玩卡：", "      this.audio.ui();\n    };\n\n    /* 游玩卡：")
+  patch("    if (this.mpInMatch) this.mpShowLoadouts(this._mpLoadouts || []);\n    else this.mpShowLoadouts([], true);",
+    "    if(this.mpLocalSim)this.armory.open(true);\n    else if(this.mpInMatch)this.mpShowLoadouts(this._mpLoadouts||[]);")
+  // Fold any residual kick into the actual heading at the input edge.
+  // The next frame may zoom out but never drags the view back to pre-burst aim.
+  patch('  get aiming() {',`  keepHeading(){
+    const p=this.player,f=this.feel;
+    if(!p?.alive || this.state!=='playing' || this.mpKillcamPlay)return;
+    if(f.pitch || f.yaw || f.camShake || f.shake){
+      const last=this.camera.rotation;
+      // When input and a final shot land together, only keep kick that was
+      // already on the screen. Never inherit the third-person orbit camera.
+      if(!this.thirdPerson){
+        p.pitch=clamp(last.x,-1.45,1.45);
+        p.yaw=last.y;
+      }else{
+        p.pitch=clamp(p.pitch+f.pitch,-1.45,1.45);
+        p.yaw+=f.yaw;
+      }
+      f.pitch=f.yaw=f.camShake=f.camShakeEnv=f.shake=0;
+    }
+  }
+  get drySight() {
+    const id=this.settings?.weapon;
+    if(!id || id==='kn' || (id==='cr7' && this._crHeld))return false;
+    return this.ammo?.[id]?.mag<=0 || (this.reloading && this.reloadWeapon===id);
+  }
+  dropEmptySight(){
+    if(!this.drySight)return;
+    if(this.settings.aimMode==='toggle')this.aiming=false;
+    if(this._touchAimToggled?.size){
+      for(const src of this._touchAimToggled){
+        const key=src.slice(4);
+        this._touchAimHeld.delete(src);
+        this.touch?._toggled?.delete(key);
+        this.touch?.root?.querySelector('[data-tkey="'+CSS.escape(key)+'"]')?.classList.remove('pressed');
+      }
+      this._touchAimToggled.clear();
+      this._touchAim=this._touchAimHeld.size>0;
+      this.aiming=false;
+    }
+  }
+  get aiming() {`)
+  patch('return this._aimRequested && !this._queuedWeaponSwitch','return this._aimRequested && !this._waitAimUp && !this.drySight && !this._queuedWeaponSwitch')
+  patch('    this._aimDown = aim;', '    this._aimDown = aim;\n    if(!aim)this._waitAimUp=false;\n    this.dropEmptySight();')
+  patch('  deferWeaponSwitch(id, slot = null) {','  deferWeaponSwitch(id, slot = null) {\n    this.keepHeading();')
+  patch('    // 允许开着镜换弹（瞄准姿态保持）\n    const empty = slot.mag <= 0;',`    const empty = slot.mag <= 0;
+    this.keepHeading();
+    if(!empty){
+      this._waitAimUp=!!this._aimDown;
+      this.aiming=false;
+    }`)
+  patch('      this.reloading = true;\n      this.shellReload = { need: avail, inserted: 0 };',
+    '      this.reloading = true;\n      this.dropEmptySight();\n      this.shellReload = { need: avail, inserted: 0 };')
+  patch('    this.reloading = true;\n    this.gun.reloadEmpty = empty;',
+    '    this.reloading = true;\n    this.dropEmptySight();\n    this.gun.reloadEmpty = empty;')
+  patch('    slot.mag -= perShot;', '    slot.mag -= perShot;\n    if(!slot.mag)this.dropEmptySight();')
+  patch('      this.audio.dryFire();\n      this.startReload();',
+    '      this.dropEmptySight();\n      this.audio.dryFire();\n      this.startReload();')
+  patch('    this._crHeld = false;\n    // 联机权威局：提前松手', '    this._crHeld = false;\n    this.dropEmptySight();\n    // 联机权威局：提前松手')
+  patch('        list.splice(i, 1);\n        this._crHeld = false;', '        list.splice(i, 1);\n        this._crHeld = false;this.dropEmptySight();')
+  patch('      const scopeIn = this._aimRequested || kcAds;', '      const scopeIn = this.aiming || kcAds;')
+  // The automatic shooting loop must not cancel a just-started insert on an
+  // empty, single-fire shotgun every frame while the trigger remains down.
+  patch("if (this.settings.weapon === 'sg12') this.cancelReload();",
+    "if (this.settings.weapon === 'sg12' && isClick && this.ammo.sg12?.mag>0) this.cancelReload();")
+  patch('    if (!this.mpInMatch && !p.alive && p.deathT <= 0) {',
+    '    if (!this.mpInMatch && !p.alive && p.deathT <= 1e-7) {')
+  patch('      if (this.mpLocalSim && shooter) {\n        this.player.deathT = MATCH.respawnMs / 1000;',
+    '      if(this.mpLocalSim)this.player.deathT=MATCH.respawnMs/1000;\n      if(this.mpLocalSim && shooter){')
+  patch("if (kicker) kicker.textContent = 'KILLCAM · 击杀者视角';","if(kicker)kicker.textContent='击杀回放';")
+  patch("if (kicker) kicker.textContent = 'INCAPACITATED';","if(kicker)kicker.textContent='';")
+  patch('3.2 - (b.deadT || 0)', 'MATCH.respawnMs/1000-(b.deadT||0)')
+  // Replay actors are separate. Dead bots still need their normal clocks,
+  // otherwise a killcam would inadvertently extend the respawn delay.
+  patch('    this.grapple.pullBot(dt);', `    this.grapple.pullBot(dt);
+    if(this.mpLocalSim && this.mpKillcamPlay){
+      for(const bot of this.bots){
+        if(!bot.alive){
+          bot.deadT+=dt;
+          if(bot.deadT>=MATCH.respawnMs/1000-1e-7){
+            this.respawnBot(bot);
+            bot.group.visible=false;
+          }
+        }else if(bot.spawnProtect>0)bot.spawnProtect=Math.max(0,bot.spawnProtect-dt);
+      }
+    }`)
+  patch('    this._kcFadeTick(now);',`    const replayNow=this.mpLocalSim && this.mpKillcam
+      ? this.mpKillcam.clip.startRt + MATCH.respawnMs - Math.max(0,this.player.deathT-dt)*1000 : now;
+    this._kcFadeTick(replayNow);`)
+  patch('      if (this.mpKillcamUpdate(now)) {','      if (this.mpKillcamUpdate(replayNow)) {')
+  patch('opacity = clamp(1 - (now - this._kcFadeOutAt) / 350, 0, 1);',
+    'opacity = clamp(1 - (now - this._kcFadeOutAt) / 145, 0, 1);')
+  return source
+}

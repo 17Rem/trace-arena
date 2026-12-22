@@ -1,0 +1,36 @@
+# The workspace also contains private inputs, builds, and separate projects.
+# Only allow the public extension code, tools, and their documentation.
+/*
+!/.gitignore
+!/.gitattributes
+!/.github/
+/.github/*
+!/.github/README.md
+!/tools/
+/tools/*
+!/tools/epex/
+/tools/epex/*
+!/tools/epex/*.js
+!/tools/epex/*.mjs
+!/tools/epex/*.css
+!/tools/epex/*.py
+!/tools/epex/armory.html
+!/tools/epex/impact.html
+!/tools/epex/lobby.html
+!/tools/epex/profile.html
+!/tools/epex/session.html
+!/tools/epex/target.html
+!/tools/epex/package.json
+!/tools/epex/package-lock.json
+!/tools/epex/foley/
+/tools/epex/foley/*
+!/tools/epex/foley/mix_cup.py
+!/tools/epex/foley/README.md
+
+**/node_modules/
+**/__pycache__/
+*.log
+*.env*
+*.local.*
+*.key
+*.pem

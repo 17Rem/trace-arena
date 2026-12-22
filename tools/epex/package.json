@@ -1,0 +1,14 @@
+{
+  "name": "trace-arena",
+  "private": true,
+  "version": "0.11.0",
+  "type": "module",
+  "description": "循迹 TRACE 的离线构建工具、竞技场逻辑和测试",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"*.test.mjs\""
+  },
+  "engines": {"node": ">=22.12"},
+  "dependencies": {"three": "0.187.0"},
+  "devDependencies": {"vite": "8.4.4"}
+}

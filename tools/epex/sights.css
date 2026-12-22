@@ -1,0 +1,212 @@
+/* The origin of every mark sits at the exact projection centre. */
+.sight-mark {
+  display:block;position:absolute;top:50%;left:50%;width:0;height:0;
+  pointer-events:none;--expand:0px;--border-size:0px;
+  --ink-edge:#041021eb;
+  --arm-start:calc(var(--r-gap) + var(--expand));
+}
+.sight-mark[hidden],.crosshair.reloading .sight-mark,.crosshair.ads .sight-hip,
+.crosshair:not(.ads) .sight-ads {display:none}
+.sight-mark.rim {--border-size:1px}
+.sight-mark.spread {--expand:max(0px,var(--gap,3.5px) - 3.5px)}
+.sight-mark :is(b,u,em) {display:none;position:absolute;border-radius:0;padding:0;margin:0}
+.sight-mark.has-arms b {
+  display:block;top:calc(var(--r-weight) * -.5);
+  left:var(--arm-start);width:calc(var(--r-size) / 2 - var(--r-gap));
+  height:var(--r-weight);background:currentColor;
+  transform-origin:calc(-1 * var(--arm-start)) center;
+  box-shadow:0 0 0 var(--border-size) var(--ink-edge)
+}
+.sight-mark.has-arms b:nth-child(2) {transform:rotate(90deg)}
+.sight-mark.has-arms b:nth-child(3) {transform:rotate(180deg)}
+.sight-mark.has-arms b:nth-child(4) {transform:rotate(270deg)}
+.sight-mark[data-shape=tee] b:nth-child(4) {display:none}
+.sight-mark.has-point em,.sight-mark.has-ring u {
+  display:block;transform:translate(-50%,-50%);
+  width:var(--r-point);height:var(--r-point);border-radius:50%;
+  box-shadow:0 0 0 var(--border-size) var(--ink-edge);background:var(--r-center);
+}
+.sight-mark.has-ring u {
+  width:calc(var(--r-size) + 2 * var(--expand));height:calc(var(--r-size) + 2 * var(--expand));
+  border:var(--r-weight) solid currentColor;background:none;
+  box-shadow:0 0 0 var(--border-size) var(--ink-edge),inset 0 0 0 var(--border-size) var(--ink-edge)
+}
+/* The kill animation keeps its larger stroke. Hit type still appears in damage numbers. */
+#hitmark i {background:#fff;box-shadow:0 0 4px #000e}
+#hitmark.head{--hm-scale:1.12}
+#hitmark.head.kill{--hm-scale:1.34}
+#hitmark.head i{
+  width:2.7px;height:8.5px;margin:-4.25px 0 0 -1.35px;
+  background:rgba(255,49,68,.82);
+  box-shadow:0 0 0 1px #400612aa,0 0 4px #21040bba,0 0 6px #ff30432b;
+}
+#hitmark.kill:not(.head) i{margin:-4px 0 0 -1.25px}
+#dmg-layer :is(.dmg-num,.dmg-float).head{color:rgba(255,101,112,.95)}
+#dmg-layer :is(.dmg-num,.dmg-float).head::after{color:rgba(255,149,153,.96)}
+#sight-quick {
+  text-align:left;display:block;background:transparent;padding:0;width:100%;border:0;
+  color:var(--mint);font-weight:700;
+}
+#sight-quick .sight-view {position:relative}
+#sight-quick span+span {display:flex;align-items:center;justify-content:space-between;padding:.4em 0}
+#sight-quick:hover .sight-view {border-color:var(--mint)}
+#sight-quick svg,#sight-restore svg,#sight-back svg,#settings .sight-inspector svg {width:1.15em;height:1.15em}
+
+#settings[data-tab=reticle] .set-group:not([data-tab=reticle]),#settings .sight-inspector {display:none}
+#settings.drawer[data-tab=reticle] {grid-template-columns:12.1em minmax(0,1fr) 20em}
+#settings[data-tab=reticle] .sight-inspector {
+  display:flex;flex-direction:column;min-width:0;gap:1em;border-left:var(--rule);
+  background:#0a192a80;overflow:auto;padding:1.6em 1.4em;
+}
+#settings .sight-editor {padding:1.15em 1.32em .75em}
+#settings :is(.sight-editor,.sight-inspector) button {
+  display:flex;align-items:center;justify-content:center;gap:.4em;min-width:0;
+  background:#192e44;border:1px solid #a0b7d52b;border-radius:.46em;
+  color:#c3d8e9;line-height:1.36;font-weight:650;letter-spacing:0;
+  padding:.6em .87em;transition:background-color .13s,border-color .13s,color .13s;
+}
+#settings :is(.sight-editor,.sight-inspector) button:hover {background:#253f58;color:white}
+#settings :is(.sight-editor,.sight-inspector) button[aria-pressed=true] {
+  background:#1a474f;color:var(--mint);border-color:#72f4deaa
+}
+.sight-head,.sight-heading,.sight-scenes {
+  display:flex;align-items:center;justify-content:space-between;gap:.6em;
+}
+#settings .sight-heading h4 {margin:0}
+#settings .sight-head {padding-bottom:.85em}
+.sight-choice {display:flex;gap:.28em;padding:.25em;border-radius:.53em;background:#081727}
+#settings .sight-choice button {
+  color:#afc5d8;background:none;border-color:transparent;
+  padding:.51em 1.55em;border-radius:.36em;white-space:nowrap
+}
+#settings #sight-restore {background:none;border:none;padding-inline:.25em;color:#adbed2;font-size:.92em!important}
+#settings #sight-restore:hover {color:#fff}
+#sight-link {margin:0 0 .76em}
+#settings #sight-link button {flex:1;padding-inline:.33em}
+#sight-match {border-top:var(--rule);padding:.33em 0 .64em}
+#sight-match p {color:#c3d6ee;line-height:1.55}
+.sight-shapes {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.47em}
+#settings .sight-shapes button {flex-direction:column;gap:.2em;padding:.55em .1em .65em;font-size:.93em!important}
+.sight-shapes button>span {height:2.25em;width:2.25em;position:relative}
+#settings .sight-shapes button[aria-pressed=true] .sight-mark {color:var(--mint)!important;--r-center:var(--mint)!important}
+.sight-colors {display:flex;gap:.36em;align-items:center;padding:1em 0}
+#settings .sight-colors button,.sight-picker {
+  flex:1;position:relative;max-width:2.45em;aspect-ratio:1;border:1px solid transparent;
+  background:transparent;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:.45em;
+}
+#settings .sight-colors button span {display:block;width:69%;aspect-ratio:1;border-radius:50%;background:var(--ink-color)}
+#settings .sight-picker {color:#ccdeef;background:#263c52;overflow:hidden}
+.sight-picker svg {width:1.32em;height:1.32em}
+.sight-picker input {position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}
+.sight-picker:focus-within {outline:2px solid var(--orange)}
+#settings #dot-row {
+  align-items:center;flex-wrap:nowrap;gap:clamp(2px,.5vw,6px)
+}
+#settings #dot-row .swatch,#settings #dot-row .sight-picker {
+  flex:1;min-width:0;max-width:2.45em;width:auto;height:auto;aspect-ratio:1;padding:0
+}
+#settings #dot-row .swatch i {width:63%;height:auto;aspect-ratio:1;box-shadow:none}
+#settings #dot-row .swatch.on {background:#2c4758}
+#settings .sight-hex,#settings .sight-value input[type=number] {
+  background:#09192b;color:var(--mint);border:1px solid #afcbe638;border-radius:.36em;
+  text-align:center;outline:none;min-width:0;width:100%;padding:.45em .14em;font-weight:700;
+  font-family:var(--font);font-variant-numeric:tabular-nums;appearance:textfield;
+}
+#settings .sight-hex {width:6.1em;line-height:1.46;margin-left:auto;letter-spacing:.024em}
+#settings .sight-hex:focus,#settings .sight-value input[type=number]:focus {border-color:var(--mint)}
+.sight-value,#sight-center-label,#sight-custom .tgl {
+  display:grid;align-items:center;grid-template-columns:minmax(6em,28%) minmax(0,1fr) 3.68em 1.35em;
+  gap:.78em;padding:.63em 0;border-top:var(--rule);font-size:var(--tune);color:#deebf8;
+}
+.sight-value>span {font-size:.92em;color:#8da8c3;font-weight:500}
+#sight-center-label,#sight-custom .tgl {display:flex;justify-content:space-between;min-height:3.4em}
+#sight-center {width:3.7em;height:2em;border:1px solid #9fbee044;padding:0 .24em;background:#07192a;border-radius:.4em;cursor:pointer}
+#sight-center::-webkit-color-swatch {border:0;border-radius:.15em}
+#settings #sight-zoom {padding:.43em .8em;min-width:3.48em}
+#sight-stage {
+  position:relative;height:15.4em;flex-shrink:0;overflow:hidden;border-radius:.62em;
+  background:#0a1b2d center/cover;border:1px solid #a8d9ff47
+}
+#sight-stage .sight-mark {transform-origin:center}
+#settings .sight-scenes button {padding:.54em}
+#sight-prev svg {transform:rotate(180deg)}
+#sight-scene {color:var(--frost);font-weight:600}
+#sight-summary {padding-top:1.15em;border-top:var(--rule);color:var(--mint);font-weight:700}
+#sight-note {font-size:.95em;line-height:1.65;margin:-.36em 0 0;color:#a6bfd4}
+@media(min-width:821px) and (min-height:580px) {
+  #settings[data-tab=reticle] .drawer-body {padding-block:1em}
+  #settings .sight-editor {padding-block:.85em .5em}
+  #settings .sight-head {padding-bottom:.62em}
+  .sight-colors {padding:.73em 0}
+  .sight-value,#sight-center-label,#sight-custom .tgl {padding:.45em 0;min-height:2.97em}
+}
+@media(max-width:1080px){
+  #settings.drawer[data-tab=reticle] {grid-template-columns:11.6em minmax(0,1fr) minmax(14em,25%)}
+  #settings .sight-editor {padding:1em}
+  #settings[data-tab=reticle] .sight-inspector {padding:1em;gap:.75em}
+  .sight-colors {gap:.21em}
+  .sight-shapes {gap:.32em}
+}
+@media(max-width:820px),(max-height:485px){
+  #settings.drawer[data-tab=reticle] {grid-template-columns:minmax(0,1fr) minmax(13em,29%);grid-template-rows:3.55em auto minmax(0,1fr)}
+  #settings[data-tab=reticle] .tune-nav {flex-direction:row;align-items:center;grid-column:1/-1;padding:.5em .8em;gap:.3em}
+  #settings[data-tab=reticle] .drawer-tabs {flex:1;flex-direction:row;gap:.2em;justify-content:space-between}
+  #settings[data-tab=reticle] .tune-nav button.tab,#settings[data-tab=reticle] #o-reset {justify-content:center;flex:1;gap:.38em;padding:.59em .43em;font-size:1em!important}
+  #settings[data-tab=reticle] #o-reset {flex:none}
+  #settings[data-tab=reticle] .tune-nav .tab.on {box-shadow:inset 0 -2px var(--mint)}
+  #settings .sight-head {padding-bottom:.52em}
+  #settings .sight-editor {padding:.66em .9em}
+  #settings #sight-link {margin-bottom:.08em}
+  #settings .sight-editor:has(+#sight-optics:not([hidden])) {margin-bottom:.5em}
+  #settings #sight-optics {padding:.4em .9em}
+  #settings #sight-optics h4 {display:none}
+  #settings #sight-optics .set-item {padding:.35em 0}
+  #settings #sight-optics #dot-row {margin-top:.4em}
+  #settings #sight-optics .set-item.adjust {grid-template-columns:7em minmax(0,1fr) 4.4em;gap:.68em}
+  #settings #sight-optics .adjust .set-num {grid-column:3;grid-row:1}
+  #settings .sight-shapes button {padding-block:.3em .4em}
+  .sight-colors {padding:.58em 0}
+  #settings[data-tab=reticle] .sight-inspector {padding:.85em 1em;gap:.61em}
+  #sight-stage {height:clamp(83px,34dvh,190px)}
+  #sight-summary {padding-top:.6em}
+  #sight-note {display:none}
+  .sight-value,#sight-center-label,#sight-custom .tgl {padding:.43em 0}
+}
+@media(max-width:780px),(max-height:485px) and (max-width:870px){
+  #settings:not(.range-mode) .tune-nav svg {display:none}
+  #settings:not(.range-mode) .tune-nav .tab {padding-inline:.47em}
+  #settings:not(.range-mode) .tune-nav .tab[data-tabbtn=game] {flex:1.8}
+}
+@media(max-width:680px){
+  #settings.drawer[data-tab=reticle] {grid-template-columns:minmax(0,1fr) minmax(10em,28%)}
+  #settings[data-tab=reticle] .sight-inspector {padding:.6em}
+  #settings[data-tab=reticle] .sight-heading h4 {font-size:1em!important}
+  #settings .sight-shapes button {font-size:.85em!important}
+  #settings[data-tab=reticle] .sight-hex {width:5.8em;font-size:.9em!important}
+  #settings[data-tab=reticle] .sight-choice button {padding-inline:.74em}
+  .sight-value {gap:.45em;grid-template-columns:5.5em minmax(0,1fr) 3.2em 1.2em}
+}
+@media(max-height:365px){
+  #sight-stage {height:30dvh}
+  #sight-summary {display:none}
+  #settings #sight-optics .set-item:has(#dot-row) .set-lab {display:none}
+  #settings #sight-optics #dot-row {margin-top:0}
+  #settings .sight-head {padding-bottom:.3em}
+  #settings .sight-editor {padding:.4em .75em}
+  #settings .sight-choice button {padding-block:.38em}
+}
+@media(max-width:540px){
+  #settings.drawer[data-tab=reticle] {grid-template-columns:minmax(0,1fr);grid-template-rows:3.4em auto 9em minmax(0,1fr)}
+  #settings[data-tab=reticle] .sight-inspector {grid-row:3;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;border-bottom:var(--rule)}
+  #sight-stage {grid-area:1/1/3/2;height:100%}
+  #sight-summary {display:none}
+  .sight-colors {gap:.14em}
+  #settings .sight-editor {padding:.5em}
+  #settings[data-tab=reticle] .sight-shapes {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #settings[data-tab=reticle] .sight-shapes button {flex-direction:row}
+  #settings[data-tab=reticle] .sight-hex {display:none}
+  #settings:not(.range-mode) .tune-nav .tab,#settings[data-tab=reticle] .tune-nav button.tab {padding:.54em .13em;font-size:.88em!important}
+  #settings:not(.range-mode) .tune-nav,#settings[data-tab=reticle] .tune-nav {flex-wrap:wrap;padding:.4em}
+  #settings:not(.range-mode) .drawer-tabs {flex-basis:100%;gap:0}
+  #settings[data-tab=reticle] #o-reset {padding:.38em .64em}
+}
