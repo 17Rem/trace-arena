@@ -61,6 +61,16 @@ def preview(p):
     p.click('[data-outfit=pearl]')
     p.wait_for_function('__rangeGame._opPrev.bot.head.material.color.getHex()===0xfff9e8')
     snapshot(p,out,'side')
+    p.click('#target-duck')
+    p.wait_for_function('__rangeGame._opPrev.bot.crouch===1')
+    assert p.get_attribute('#target-duck','aria-pressed')=='true'
+    snapshot(p,out,'side-crouched')
+    p.click('[data-view=front]')
+    p.click('[data-bot=coral]')
+    p.click('[data-bot=lime]')
+    assert p.evaluate('__rangeGame._opPrev.bot.crouch===1')
+    p.click('#target-duck')
+    p.wait_for_function('__rangeGame._opPrev.bot.crouch===0')
     p.reload()
     ready(p)
     assert p.evaluate('[__rangeGame.settings.botColor,__rangeGame.settings.outfit]')==['lime','pearl']
@@ -74,12 +84,14 @@ def phone(p):
     tap(p,'[data-view=side]')
     assert p.evaluate('[__rangeGame.settings.botColor,__rangeGame.settings.outfit]')==['orange','pearl']
     hands=Hands(p)
+    tap(p,'#target-duck')
+    p.wait_for_function('__rangeGame._opPrev.bot.crouch===1')
     for w,h in [(390,844),(844,390),(640,360),(568,320),(740,600),(1024,768)]:
         size(p,w,h)
         p.wait_for_function("""()=>{const c=document.querySelector('#bot-preview')
           return Math.abs(c.width/c.height-c.clientWidth/c.clientHeight)<.005}""")
         for sel in ['#operator-pop .pop-close','[data-view=front]','[data-view=back]','[data-view=auto]',
-                    '[data-view=side]','[data-bot=pink]','[data-bot=coral]','[data-outfit=slate]']:
+                    '[data-view=side]','#target-duck','[data-bot=pink]','[data-bot=coral]','[data-outfit=slate]']:
             hit(p,sel)
         assert p.evaluate("""()=>{const e=document.querySelector('#operator-pop')
           return e.scrollWidth-e.clientWidth<=1 && e.scrollHeight-e.clientHeight<=1}""")
@@ -89,6 +101,8 @@ def phone(p):
             hands.swipe(hit(p,'#bot-preview'),68,0)
             assert p.evaluate('__rangeGame._opPrev.bot.model.rotation.y')>yaw+.38
             tap(p,'[data-view=side]')
+    tap(p,'#target-duck')
+    p.wait_for_function('__rangeGame._opPrev.bot.crouch===0')
     tap(p,'#operator-pop .pop-close')
     print('Six phone/tablet layouts, side button and drag with both orientations passed',flush=True)
 
@@ -211,6 +225,15 @@ def battle(p):
       rayCase(Math.PI/2,1,.134,1.22,'miss')
       rayCase(0,.5,0,1.46,'head')
       rayCase(0,.5,0,.56,'body')
+      // Facing left, the folded knee and hip extend in opposite directions.
+      // Shoot both new projections and the empty space on the other side.
+      for(const side of [-1,1]){
+        const yaw=side*Math.PI/2
+        rayCase(yaw,1,-side*.23,.414,'body')
+        rayCase(yaw,1, side*.13,.414,'miss')
+        rayCase(yaw,1, side*.21,.665,'body')
+        rayCase(yaw,1,-side*.14,.665,'miss')
+      }
       return data
     }""")
     (out/'rays.json').write_text(json.dumps(report,indent=2),encoding='utf8')

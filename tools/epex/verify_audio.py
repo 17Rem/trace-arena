@@ -84,7 +84,7 @@ def verify(p,out):
     record(p,out,False)
     record(p,out,True)
     p.click('[data-listen=burst]')
-    p.wait_for_function('__rangeGame.audio._bell.count===3')
+    p.wait_for_function('__rangeGame.audio._bell.count===5')
     for val in [0,150,63]:
         p.fill('#n-bellvol',str(val))
         p.locator('#n-bellvol').press('Enter')

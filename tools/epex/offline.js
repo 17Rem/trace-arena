@@ -104,11 +104,37 @@ export function finishMatch(g) {
   if(!g.watching)g.review.finish()
 }
 
+// A new press skips the death view, even before the killer's camera appears.
+// Consume that press through keyup so holding it cannot turn into a jump.
+function bindRespawn(g){
+  let held=false
+  window.addEventListener('keydown',e=>{
+    if(e.code!=='Space' || e.isComposing || e.target?.closest?.('input,textarea,select,[contenteditable]'))return
+    if(!e.repeat)held=false
+    if(!held && (g.player.alive || g.watching || !g.mpLocalSim || !g.mpActive || g.uiOpen()))return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    if(e.repeat)return
+    held=true
+    g.keys.delete(e.code)
+    g.respawnPlayer(true)
+  },true)
+  window.addEventListener('keyup',e=>{
+    if(e.code!=='Space' || !held)return
+    held=false
+    e.preventDefault()
+    e.stopImmediatePropagation()
+  },true)
+  window.addEventListener('blur',()=>{held=false})
+  el('death-skip').onclick=()=>g.respawnPlayer(true)
+}
+
 export function bindOffline(g,weapons,abilities) {
   prepareDamageEdges()
   bindArmory(g,weapons,abilities)
   bindLobby(g)
   bindReview(g,names,weapons)
+  bindRespawn(g)
   const user = el('menu-nick')
   try { user.value = localStorage.getItem('epex.offline.name') || g.mp.nickname } catch {}
   const applyName = () => {
@@ -145,7 +171,7 @@ export function bindOffline(g,weapons,abilities) {
     }
   })
   el('solo-pop').querySelector('.cr-hint').textContent =
-    '先达击杀目标获胜　·　3 秒复活　·　击杀回甲不回血　·　收枪 2.5 秒自动装填'
+    '先达击杀目标获胜　·　回放可跳过　·　复活保护 3.5 秒，移动或开火解除'
   bindSpectator(g,weapons)
   window.render_game_to_text = () => JSON.stringify({
     state:g.traceModal || (g.offlineResult ? 'results' : g.state),

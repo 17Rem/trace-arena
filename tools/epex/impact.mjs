@@ -37,24 +37,49 @@ export function primeBell(kit,pcm=__EPEX_CUP_PCM__){
   kit._bell={buffer:decode24(kit.ctx,pcm),last:-Infinity,count:0}
 }
 
-export function playBell(kit,broke=false,killed=false,scale=1){
+// cup.wav holds two separate contacts. Offsets are in source seconds.
+const fullStrike=.126,softStrike=.064
+const rates=[1,1.05,1.023,.992,1.031,1.016,1.009]
+
+export function playBell(kit,broke=false,killed=false,scale=1,shield=false){
   if(!kit.enabled||!kit.ctx||!kit.master||!(scale>0)||!(kit.bellVolume>0))return
   if(!kit._bell)primeBell(kit)
   const ctx=kit.ctx,b=kit._bell,now=ctx.currentTime,gap=now-b.last
-  // Timer catch-up can report several ticks inside a single audio quantum.
-  // One attack is enough there. The fastest rifle still has a note per hit.
-  if(gap<.033)return
-  b.count=gap<.16?b.count+1:0
+  // Same-frame catch-up can report multiple damage ticks at once. Even
+  // the fastest automatic weapon has 59 ms between consecutive attacks.
+  if(gap<.028)return
+  const finish=broke||killed
+  b.count=gap<.155?b.count+1:0
+  const soft=!finish && b.count>0 && now-b.accent<.104
+  if(!soft)b.accent=now
   b.last=now
+
+  // Fade out the preceding resonance just before the next contact.
+  if(b.voice && now<b.voice.until){
+    b.voice.gain.setTargetAtTime(0,now,.0025)
+    b.voice.src.stop(now+.014)
+  }
   const src=ctx.createBufferSource(),gain=ctx.createGain()
+  const start=now+(finish ? .018 : .007)
+  const rate=finish ? 1.065 : rates[b.count%rates.length]
+  const level=finish ? 1.61 : !b.count ? 1.53 : soft ? .697 : 1.12
+  const hold=soft ? .012 : .021
+  const decay=soft ? .009 : .010
+  const length=soft ? softStrike : fullStrike
   src.buffer=b.buffer
-  src.playbackRate.value=[1,1.019,1.032,1.012][b.count%4]
-  const start=now+((broke||killed) ? .012 : .006)
-  gain.gain.value=scale*kit.bellVolume*(b.count?1.15:1.46)*(broke||killed?1.10:1)
-  // In automatic fire let successive hits form the rhythm. Keep the
-  // initial double clink but soften the second tap of follow-up hits.
-  if(b.count)gain.gain.setTargetAtTime?.(0,start+.035,.022)
+  src.playbackRate.value=rate
+  gain.gain.value=scale*kit.bellVolume*level
+  if(finish)gain.gain.setTargetAtTime(0,start+.074,.019)
+  else gain.gain.setTargetAtTime(0,start+hold,decay)
   src.connect(gain)
   gain.connect(kit.master)
-  src.start(start)
+  src.start(start,soft ? fullStrike : 0,length)
+  b.voice={src,gain:gain.gain,until:start+length/rate}
+
+  // Keep a little of the actual impact underneath the rim. Breaks and
+  // kills already have a dedicated impact and need no additional layer.
+  if(!finish){
+    const sample=kit._pick(shield?'hitShield':'hitFlesh')
+    if(sample)kit._play(sample,{gain:scale*.59,rate:1.09,dur:.09})
+  }
 }

@@ -234,7 +234,7 @@ export function bindSpectator(g,weapons){
   }
   window.addEventListener('keydown',event=>{
     if(!g.watching||event.ctrlKey||event.altKey||event.metaKey||event.isComposing||!active())return
-    if(event.target?.closest('input,textarea,select,[contenteditable]'))return
+    if(event.target?.closest?.('input,textarea,select,[contenteditable]'))return
     const digit=event.code.match(/^(?:Digit|Numpad)(\d)$/)?.[1]
     if(digit!=null){
       event.preventDefault()

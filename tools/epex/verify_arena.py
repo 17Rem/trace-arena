@@ -402,7 +402,7 @@ def respawn(p):
     print('In-game/real-time death and return',result,flush=True)
     assert result['initial']==[3,0,'3.0'] and result['replay']==3000 and result['played'] and result['fatal'],result
     assert result['done'] and all(2.99999<=result[k]<3.051 for k in ['player','bot']),result
-    assert min(result['shields'])>0,result
+    assert all(3.44<t<=3.5 for t in result['shields']),result
     p.wait_for_timeout(300)
     assert js(p,"+document.getElementById('kc-fade').style.opacity===0")
     # Use the real B key during the second death, while a recorded killcam is playing.

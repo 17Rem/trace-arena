@@ -121,22 +121,23 @@ export function bindTuning(g){
   for(const b of tabs.children)b.innerHTML=icon(b.dataset.tabbtn==='reticle'?'cross':b.dataset.tabbtn)+names[b.dataset.tabbtn]
   groupParts()
   const audition=$('impact-preview')
-  let timers=[]
+  let timer
   function stopPreview(){
-    for(const timer of timers)clearTimeout(timer)
-    timers=[]
+    clearTimeout(timer)
   }
   audition.onclick=e=>{
     const btn=e.target.closest('[data-listen]')
     if(!btn)return
     stopPreview()
     g.audio.init()
+    // Listen at the fastest SMG cadence using the combat hit path.
+    let left=btn.dataset.listen==='burst'?6:1
     const sample=()=>{
       if(d.dataset.tab!=='audio'||d.classList.contains('hidden'))return
       g.audio.hit(btn.dataset.listen!=='body',false,false)
+      if(--left)timer=setTimeout(sample,60000/1020)
     }
     sample()
-    if(btn.dataset.listen==='burst')timers=[85,170,255].map(ms=>setTimeout(sample,ms))
   }
   const raw=$('o-raw')
   const rawInfo=()=>{

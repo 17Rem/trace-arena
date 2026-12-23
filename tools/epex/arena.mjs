@@ -1,11 +1,12 @@
 // Offline gameplay changes are applied only to the in-memory build.
 // The renderer and sight tests consume seconds. Replay events use milliseconds.
 export const smokeSeconds=8
+export const protectionMs=3500
 export function patchArena(path,source,replace,splice){
   const patch=(a,b)=>{source=replace(source,a,b)}
   const cut=(a,b,c='')=>{source=splice(source,a,b,c)}
   if(path==='shared/pvp.js'){
-    patch('spawnProtectMs: 1800','spawnProtectMs: 3000')
+    patch('spawnProtectMs: 1800','spawnProtectMs: '+protectionMs)
     cut('  respawnMs: 5000,','\n','  respawnMs: 3000,')
     patch("export function rollLoadouts() {", "export function rollLoadouts(pool=ABILITY_POOL) {")
     patch('shuffle([...ABILITY_POOL])','shuffle([...pool])')
@@ -43,8 +44,7 @@ export function patchArena(path,source,replace,splice){
     patch('const FADE_MS = 300;', 'const FADE_MS = 150;')
   }
   if(path!=='range/game/main.js')return source
-  // The protection timer uses simulation time. Looking around, switching
-  // guns and editing the loadout must neither spend nor renew it.
+  // Turning and switching guns leave the clock running. Editing a loadout pauses it.
   patch('  openDeathLoadout() {\n    if (this.state !== \'playing\' || !this.mpActive || this.player.alive) return;',`  canEquip(){
     return !this.watching && this.state==='playing' && this.mpActive &&
       (!this.player.alive || (this.mpLocalSim && this.player.spawnProtect>0));
@@ -70,11 +70,19 @@ export function patchArena(path,source,replace,splice){
   patch('    const firedYaw = this.player.yaw + this.feel.yaw;\n    const firedPitch = this.player.pitch + this.feel.pitch;\n    // 连发枪',
     '    this.dropProtection();\n    const firedYaw = this.player.yaw + this.feel.yaw;\n    const firedPitch = this.player.pitch + this.feel.pitch;\n    // 连发枪')
   patch('      this.stats.shots++; reportShot(this,this.player);','      this.dropProtection();\n      this.stats.shots++; reportShot(this,this.player);')
-  patch('this.feel.yaw += 7.5 * Math.PI / 180 * scale;', 'this.dropProtection();\n    this.feel.yaw += 7.5 * Math.PI / 180 * scale;')
+  patch('    this._startMeleeStep();', '    this.dropProtection();\n    this._startMeleeStep();')
   patch('    const res = this.player.damage(dmg);','    if(this.mpLocalSim && (this.watching || this.player.spawnProtect>0))return;\n    const res = this.player.damage(dmg);')
   source=source.replaceAll('if(this._goalMet || !bot.alive)return;','if(this._goalMet || !bot.alive || (this.mpLocalSim && bot.spawnProtect>0))return;')
   patch('    if (this.mpLocalSim) p.spawnProtect = MATCH.spawnProtectMs / 1000;',
-    '    if(this.mpLocalSim){p.spawnProtect=MATCH.spawnProtectMs/1000;this.hud.setSpawnShield(p.spawnProtect);}')
+    `    if(this.mpLocalSim){
+        p.pos.y=p.camY=p.groundAt(point.x,point.z);
+        p.spawnProtect=MATCH.spawnProtectMs/1000;
+        this.hud.setSpawnShield(p.spawnProtect);
+        p.applyCamera(this.camera,{adsBlend:0,recoilPitch:0,recoilYaw:0,shake:0,time:this._time});
+      }`)
+  // Avoid keeping a fractional frame of invulnerability at 30/60/144/240 Hz.
+  patch('      p.spawnProtect = Math.max(0, Number(p.spawnProtect || 0) - dt);',
+    '      p.spawnProtect=p.spawnProtect>dt+1e-7?p.spawnProtect-dt:0;')
   // Keep ADS sprint and bob rules. Only the weapon's walking multiplier varies.
   patch('      ads: this.aiming && !this.grapple.active,',
     '      ads: this.aiming && !this.grapple.active,\n      adsMoveScale: WEAPONS[this.settings.weapon]?.adsMoveScale,')
@@ -205,8 +213,51 @@ export function patchArena(path,source,replace,splice){
   // empty, single-fire shotgun every frame while the trigger remains down.
   patch("if (this.settings.weapon === 'sg12') this.cancelReload();",
     "if (this.settings.weapon === 'sg12' && isClick && this.ammo.sg12?.mag>0) this.cancelReload();")
-  patch('    if (!this.mpInMatch && !p.alive && p.deathT <= 0) {',
-    '    if (!this.mpInMatch && !p.alive && p.deathT <= 1e-7) {')
+  // Timeouts and skips must use the same placement, loadout, vitals and HUD
+  // path. Never advance the match clock or a dead bot's timer to skip a clip.
+  const timer='    if (!this.mpInMatch && !p.alive && p.deathT <= 0) {'
+  const deploy='      p.respawn();'
+  const resume='    // 视角增量清零'
+  const start=source.indexOf(deploy,source.indexOf(timer))
+  const end=source.indexOf('\n    }',start)
+  if(start<0 || end<0 || end>source.indexOf(resume,start))throw Error('Missing player respawn path')
+  const body=source.slice(start+deploy.length,end).replace(/^  /gm,'')
+  cut(timer,resume,'    if(!this.mpInMatch && !p.alive && p.deathT<=1e-7)this.respawnPlayer();\n\n')
+  patch('  bindKeys() {',`  respawnPlayer(skip=false){
+    const p=this.player;
+    if(p.alive || this.mpInMatch || this.watching || (this.mpLocalSim && (this._goalMet || this.mpLocalEnded)))return;
+    if(skip && (!this.mpLocalSim || !this.mpActive || this.uiOpen()))return;
+    this.mpStopKillcam();
+    if(skip){
+      this._kcFadeOutAt=0;
+      this._kcFadeTick(0);
+    }
+    if(this.mpLocalSim){
+      // An immediate return can precede both the camera cut and the decay
+      // of the previous life's slide velocity, fire buffer or recoil.
+      p.reset();
+      p.speed=0;p.sprinting=false;p.externalUpd=null;
+      this.kcHistory.frames.length=0;
+      this._localRecNext=0;
+      this._jumpPress=this.wheelJumpPulse=this._fireBufferArmed=false;
+      this.wheelFwdPress=this._fireBuffer=this._raiseLeft=this.switchCd=0;
+      this._sprintIntent=false;this.sprintBlock=0;
+      this._queuedWeaponSwitch=this._quickMelee=this._knifePending=null;
+      this.cr7CdUntil=this._quickMeleeUntil=0;
+      this._releaseFire.clear();this._releaseFirePending=false;
+      this.firing=this.aiming=this._waitAimUp=false;
+      p.stimLeft=0;p.stimFactor=1;
+      this.feel.reset();
+      this.grapple.clear();
+      if(this._crHeld)this.stopCrBeam();
+      this.gun.cancelInspect();
+      this.gun.setWeapon(this.settings.weapon,true,true);
+      this.gun.ads=this.gun.kick=this.gun.flashT=0;
+      this.mouseDX=this.mouseDY=this.touchDX=this.touchDY=0;
+    }else p.respawn();${body}
+  }
+
+  bindKeys() {`)
   patch('      if (this.mpLocalSim && shooter) {\n        this.player.deathT = MATCH.respawnMs / 1000;',
     '      if(this.mpLocalSim)this.player.deathT=MATCH.respawnMs/1000;\n      if(this.mpLocalSim && shooter){')
   patch("if (kicker) kicker.textContent = 'KILLCAM · 击杀者视角';","if(kicker)kicker.textContent='击杀回放';")

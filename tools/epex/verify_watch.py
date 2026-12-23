@@ -69,13 +69,18 @@ def desktop(p,out):
     # An actual damage event, then fixed match steps right across the timer.
     data=p.evaluate("""()=>{
       const g=__rangeGame,b=g.bots[g.watchSlot],a=g.bots[0]
-      if(!b.alive)g.respawnBot(b)
+      // The watched actor may already have died while the menu was open.
+      // Let the normal tick restore the body and first-person camera together.
+      const dt=1/60,step=()=>g.updatePlaying(dt,performance.now())
+      for(let i=0;!b.alive && i<181;i++)step()
+      if(!b.alive||b.group.visible)throw Error('Watch did not resume on its own')
       b.spawnProtect=0
       b.damage(1000,false,null)
       g.onBotKilledByBot(b,a)
       const v=()=>[g.watchSlot,b.alive,b.deadT,b.spawnProtect,b.group.visible,g.player.alive,!!g.mpKillcam]
-      const dt=1/60,step=()=>g.updatePlaying(dt,performance.now())
       const states=[v()]
+      for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'Space',bubbles:true}))
+      if(b.alive||g.player.alive||g.watchSlot!==4)throw Error('Space changed the watched life')
       for(let i=0;i<179;i++)step()
       states.push(v())
       step()
@@ -85,7 +90,9 @@ def desktop(p,out):
       return states
     }""")
     assert all(x[0]==4 and not any(x[4:]) for x in data),data
-    assert not data[1][1] and 2.97<data[1][2]<3 and data[2][1] and data[2][3]>2.94,data
+    assert not data[1][1] and 2.97<data[1][2]<3 and data[2][1] and data[2][3]==3.5,data
+    p.keyboard.press('Space')
+    assert p.evaluate('__rangeGame.watching && !__rangeGame.player.alive && __rangeGame.watchSlot===4')
     assert data[3][3]==0,data
     camera(p,4)
     p.evaluate("""()=>{
@@ -157,7 +164,7 @@ def desktop(p,out):
     assert game(p)['player']['alive'] and p.is_visible('#weapon-hud')
     p.keyboard.press('F2')
     assert p.is_visible('#pause-review')
-    print('FFA and TDM, 10 camera keys, death lock, 3s shield, results, profile, resume playable with 10 bots.',flush=True)
+    print('FFA and TDM, 10 camera keys, death lock, 3.5s shield, results, profile, resume playable with 10 bots.',flush=True)
 
 def mobile(p,out):
     size(p,390,844)

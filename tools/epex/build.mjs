@@ -6,7 +6,7 @@ import {join, resolve} from 'node:path'
 import {upgradeModule, upgradePage} from './upgrade.mjs'
 import {refineModule} from './refine.mjs'
 import {tuneFrames} from './performance.mjs'
-import {patchArena} from './arena.mjs'
+import {patchArena,protectionMs} from './arena.mjs'
 import {patchMobile} from './mobile.mjs'
 import {patchSights} from './reticle.mjs'
 import {patchTargets} from './targets.mjs'
@@ -236,7 +236,9 @@ html = splice(html,'<div class="death-card">','</div>',[
   '<div class="death-card">',
   '<span class="ov-kicker"></span>',
   '<span class="respawn-time"><b id="death-timer">3.0</b> 秒后复活</span>',
+  '<span class="death-b-hint skip-hint"><kbd>空格</kbd> 立即复活</span>',
   '<span class="death-b-hint"><kbd>B</kbd> 配装</span>',
+  '<button class="death-loadout" id="death-skip" type="button">立即复活</button>',
   '<button class="death-loadout" id="death-loadout" type="button">换配装</button>'
 ].join(''))
 html = splice(html,'<div class="menu-shell">','<div class="menu-pop hidden" id="news-pop">',local('lobby.html'))
@@ -247,7 +249,7 @@ html = replace(html,'        <label class="tgl"><input type="checkbox" id="o-amb
   local('impact.html')+'\n        <label class="tgl"><input type="checkbox" id="o-ambient"')
 html = upgradePage(html,replace,splice,bootstrap)
 html = replace(html,'ARENA-X 决斗广场','LOOP 06 霓虹环线')
-html = replace(html,'<span id="spawn-shield-t">1.2</span>', '<span id="spawn-shield-t">3.0</span><button type="button" id="spawn-edit"><kbd>B</kbd> 换配装</button>')
+html = replace(html,'<span id="spawn-shield-t">1.2</span>', `<span id="spawn-shield-t">${(protectionMs/1000).toFixed(1)}</span><button type="button" id="spawn-edit"><kbd>B</kbd> 换配装</button>`)
 html = splice(html,'<div class="menu-pop hidden" id="operator-pop">','<div class="menu-pop hidden" id="skin-pop">',local('target.html'))
 html = replace(html,'<h3>武器皮肤 <small>WEAPON SKIN</small></h3>','<h3>武器数据 <small>WEAPON DATA</small></h3>')
 html = splice(html,'<div class="mp-row skin-skrow">','<div class="skin-stats"',

@@ -11,11 +11,12 @@
     </div>
     <div class="op-preview">
       <canvas id="bot-preview" width="380" height="460" aria-label="拖动旋转靶标"></canvas>
-      <div class="tp-angles" role="group" aria-label="预览朝向">
+      <div class="tp-angles" role="group" aria-label="预览朝向与姿态">
         <button type="button" data-view="auto" aria-pressed="true">自转</button>
         <button type="button" data-view="front" aria-pressed="false">正面</button>
         <button type="button" data-view="side" aria-pressed="false">侧面</button>
         <button type="button" data-view="back" aria-pressed="false">背面</button>
+        <button type="button" id="target-duck" aria-pressed="false">蹲下</button>
       </div>
       <span>可拖动旋转 · 命中区域为靶身和头球</span>
     </div>

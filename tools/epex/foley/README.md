@@ -1,10 +1,13 @@
-# 爆头双叮与脚步
+# 爆头提示音与脚步
 
-v0.12.0 的瓷杯碰击和硬地脚步由 OpenAI Sound 为本项目生成。用 [mix_game.py](mix_game.py) 处理成两段 24 kHz、16 位单声道 WAV。杯沿碰击分成两个起音，间隔 48 毫秒，总长 190 毫秒。脚步保留两次不同的落脚声，各长 240 毫秒，播放时按听者位置和朝向定位。
+v0.13.0 的两段瓷杯碰击和一段硬地脚步由 OpenAI Sound 为本项目生成。[mix_game.py](mix_game.py) 把录音处理为两份 24 kHz、16 位单声道 WAV。
+
+- `cup.wav` 内存放两种独立的敲击。前 126 毫秒是明亮的杯沿音，后 64 毫秒是较轻的杯身音。每次爆头只播放其中一种。连续命中时淡出上次余音，破甲和击杀时保留稍长的尾音。
+- `steps.wav` 保留两次不同的落脚声，各长 240 毫秒。播放时按听者位置和朝向定位。
 
 ## 准备发行版音效
 
-安装 Python 3 和 NumPy。把 [TRACE v0.12.0 单文件](https://github.com/17Rem/trace-arena/releases/download/v0.12.0/TRACE.html) 放在仓库根目录，从根目录执行以下命令。
+安装 Python 3 和 NumPy。把 [TRACE v0.13.0 单文件](https://github.com/17Rem/trace-arena/releases/download/v0.13.0/TRACE.html) 放在仓库根目录，从根目录执行以下命令。
 
 ```sh
 python -m pip install numpy
@@ -15,13 +18,17 @@ python tools/epex/foley/mix_game.py --from-game TRACE.html
 
 ## 换用自己的音源
 
-准备两段 48 kHz、16 位 PCM WAV，分别包含一次清晰的杯沿碰击和两次独立的落脚。把以下示例中以秒计的起点换成录音中相应动作的开始时间。
+准备三段 48 kHz、16 位 PCM WAV，依次是清脆的杯沿碰击、较低沉的杯身碰击和两次独立的落脚。把以下示例中以秒计的起点换成录音中相应动作的开始时间。
 
 ```sh
-python tools/epex/foley/mix_game.py porcelain.wav concrete.wav --rim 0.3014 --feet 1.049 1.896
+python tools/epex/foley/mix_game.py porcelain.wav mug.wav concrete.wav --rim 0.3005 --knock 0.283 --feet 1.049 1.896
 ```
 
 混音脚本会选取声道、去除低频噪声、调整起音及尾音并降采样。使用单独的源文件名可以保留录音。
+
+## 试听连发
+
+完成构建后运行 `python tools/epex/verify_chain.py --channel msedge`。在 `output/headshots/` 下可以对照试听 `impacts.wav` 和 `fire.wav`，前者保留命中声，后者加入枪声及击杀声。两份录音使用相同的射击时刻，覆盖单发、三连发和高速连发。
 
 ## 旧版杯勺音来源
 

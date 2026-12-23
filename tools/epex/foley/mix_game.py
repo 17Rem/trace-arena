@@ -1,4 +1,4 @@
-"""Prepare two original foley recordings for the game. Never overwrites the takes."""
+"""Prepare porcelain and footstep recordings for the game. Never overwrites the takes."""
 import argparse
 from base64 import b64decode
 from hashlib import sha256
@@ -33,9 +33,9 @@ def save(name,y):
 
 
 def restore_foley(html,directory=HERE):
-    """Read only the two original TRACE foley clips from a local v0.12.0 build."""
+    """Read only the two original TRACE foley clips from a local v0.13.0 build."""
     expected={
-        'cup.wav':(12160,'1179406e63e47e4bee498562f89a749410952a0eec784bdb0dfa73cc2330099e'),
+        'cup.wav':(12160,'29c9cdf6ee9c78b368a135f4cd111943fd2b45a5898f9aca8b5bacb92e799350'),
         'steps.wav':(30720,'a31376bfce5b03edef9946a4381ccf1f916f361cb094d8d469f68bf73939f9d9'),
     }
     data=html.read_bytes()
@@ -48,7 +48,7 @@ def restore_foley(html,directory=HERE):
                 clips[name]=pcm
                 break
         else:
-            raise ValueError('Expected TRACE v0.12.0 audio not found: '+name)
+            raise ValueError('Expected TRACE v0.13.0 audio not found: '+name)
     for name,pcm in clips.items():
         write_clip(directory/name,pcm)
 
@@ -72,22 +72,30 @@ def trim(y,start,length,fade):
     return x*np.minimum(1,np.minimum(t/.00035,t[::-1]/fade))
 
 
-def cup(take,start):
-    # Choose the close mic. Remove the ultrasonic clack and room noise before
-    # pitching. Each tap has its own attack, leaving space between the rims.
-    a=round(start*RATE)
-    m=np.argmax(np.max(abs(take[a:a+2400]),axis=0))
-    x=trim(take[:,m],start,.22,.025)
-    x=band(x,840,7240)
-    x/=max(abs(x))
-    t=np.arange(round(.190*RATE))/RATE
-    def tap(rate,delay,decay):
-        u=t-delay
-        return np.interp(u*rate*RATE,np.arange(len(x)),x,left=0,right=0)*np.exp(-u/decay)
-    y=tap(.898,0,.069)+.71*tap(1.066,.048,.107)
-    y=band(np.tanh(y*2.4),720,8100)
-    y=trim(y,0,.190,.042)
-    return y/max(abs(y))
+def cup(body,rim,knock=.283,start=.3005):
+    """Two independent strikes. Both start together with the real cup wall.
+    A longer bright rim for one headshot, a drier tap for rapid follow-ups.
+    The game reads only the appropriate region of the mono buffer per hit.
+    """
+    def layer(take,at,hp,lp,rate,decay,seconds):
+        i=round(at*RATE)
+        if i+round(.24*RATE)>len(take):raise ValueError("Recording too short for this cup strike")
+        channel=np.argmax(np.max(abs(take[i:i+1500]),axis=0))
+        dry=band(trim(take[:,channel],at,.24,.015),hp,lp)
+        t=np.arange(round(RATE*seconds))/RATE
+        x=np.interp(t*rate*RATE,np.arange(len(dry)),dry,left=0,right=0)
+        return (x/max(abs(x)))*np.exp(-t/decay)
+    def strike(seconds,params):
+        low,high,amount,depth,colour,decay=params
+        wall=layer(body,knock,275,4700,low,.031,seconds)
+        edge=layer(rim,start,1000,4900,high,decay,seconds)
+        knock2=layer(body,knock,580,3600,depth,.018,seconds)
+        x=band(np.tanh(1.4*(wall*amount+edge+knock2*colour)),250,6250)
+        x=trim(x,0,seconds,seconds*.38)
+        return x/max(abs(x))
+    full=strike(.126,(1.08,.824,.32,1.49,.34,.17))
+    soft=strike(.064,(1.18,.809,1.16,1.36,.57,.017))
+    return np.concatenate((full,soft))
 
 
 def steps(take,starts):
@@ -111,21 +119,23 @@ def steps(take,starts):
 if __name__=='__main__':
     cli=argparse.ArgumentParser()
     cli.add_argument('porcelain',type=Path,nargs='?')
+    cli.add_argument('body',type=Path,nargs='?')
     cli.add_argument('concrete',type=Path,nargs='?')
-    cli.add_argument('--from-game',type=Path,help='Local TRACE v0.12.0 HTML with the two finished sound effects')
-    cli.add_argument('--rim',type=float,default=.3014)
+    cli.add_argument('--from-game',type=Path,help='Local TRACE v0.13.0 HTML with the two finished sound effects')
+    cli.add_argument('--rim',type=float,default=.3005)
+    cli.add_argument('--knock',type=float,default=.283)
     cli.add_argument('--feet',type=float,nargs=2,default=(1.049,1.896))
     opts=cli.parse_args()
     if opts.from_game:
-        if opts.porcelain or opts.concrete:cli.error('Choose either the game or a pair of recordings')
+        if opts.porcelain or opts.body or opts.concrete:cli.error('Choose either the game or three recordings')
         restore_foley(opts.from_game)
         raise SystemExit(0)
-    if not opts.porcelain or not opts.concrete:cli.error('Provide two recordings or --from-game TRACE.html')
-    if min(opts.rim,*opts.feet)<0:cli.error('Times must be non-negative')
-    for path in [opts.porcelain,opts.concrete]:
+    if not opts.porcelain or not opts.body or not opts.concrete:cli.error('Provide three recordings or --from-game TRACE.html')
+    if min(opts.rim,opts.knock,*opts.feet)<0:cli.error('Times must be non-negative')
+    for path in [opts.porcelain,opts.body,opts.concrete]:
         if path.resolve() in [(HERE/name).resolve() for name in ('cup.wav','steps.wav')]:
             cli.error('Keep the original recording separate from the output clips')
-    chime=cup(read_pcm(opts.porcelain),opts.rim)
+    chime=cup(read_pcm(opts.body),read_pcm(opts.porcelain),opts.knock,opts.rim)
     gait=steps(read_pcm(opts.concrete),opts.feet)
     save('cup.wav',chime)
     save('steps.wav',gait)

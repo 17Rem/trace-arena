@@ -226,6 +226,7 @@ def replay(p,mode):
         y,thickness=(w-box['x']-box['width'],box['width']) if h>w else (box['y'],box['height'])
         assert y>min(w,h)*.75 and y+thickness<min(w,h) and thickness<=40,box
         assert p.is_visible('#death-timer') and p.is_hidden('.death-b-hint')
+        hit(p,'#death-skip')
         for name in ('pickup','move','fire','swap'):
             assert p.is_hidden(button(name)),name
         assert p.is_hidden('#weapon-hud')
@@ -239,8 +240,12 @@ def replay(p,mode):
         p.wait_for_timeout(160)
         assert p.evaluate('__rangeGame.player.deathT')==remain
         tap(p,'#kit-deploy')
+        if h>w:
+            tap(p,'#death-skip')
+            assert p.evaluate('__rangeGame.player.alive && !__rangeGame.mpKillcam && __rangeGame.player.spawnProtect>3')
         p.wait_for_function("__rangeGame.player.alive && !document.querySelector('#death').classList.contains('on')")
         p.wait_for_timeout(260)
+        assert p.evaluate('__rangeGame.player.spawnProtect>2.5')
         assert p.is_visible('#weapon-hud')
         for name in ('move','fire','swap'):hit(p,button(name))
     print('Native ADS palette, bottom countdown, touch loadout and respawn passed.',flush=True)

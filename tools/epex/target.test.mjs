@@ -200,3 +200,92 @@ test('hitscan respects side-on misses, friendlies, spawn protection, walls and p
   assert.equal(shoot(.20,b).actor,null)
   assert.equal(shoot(.15,b).actor,player)
 })
+
+test('the crouched silhouette has a forward knee, rear hip and air in the opposite pockets',()=>{
+  const b=actor()
+  b.applyLocomotion(.15,{crouch:1})
+  const through=(y,z)=>b.segmentHit(vec(-1,y,z),vec(1,y,z))
+  // Local -Z is forward. The old straight cylinder would invert all four.
+  for(const [y,z,inside] of [[.41,-.24,true],[.41,.12,false],[.66,.215,true],[.66,-.12,false]]){
+    const hit=through(y,z)
+    assert.equal(!!hit,inside)
+    if(hit)assert.equal(hit.isHead,false)
+  }
+  b.applyLocomotion(.15,{crouch:0})
+  assert.equal(through(.41,-.24),null)
+  assert.equal(through(.66,.215),null)
+  assert.ok(through(.41,.12) && through(.66,-.12))
+})
+
+test('bent hits match mesh contours from grazing and vertical shots, including feet and head',()=>{
+  const b=actor(),ray=new T.Raycaster()
+  const parts=[b.top,b.body,b.bottom,b.head]
+  let comparisons=0
+  for(const duck of [.16,.5,.88,1]){
+    b.applyLocomotion(.1,{crouch:duck})
+    b.group.updateMatrixWorld(true)
+    const compare=(origin,dir,expected,limit=3)=>{
+      const end=origin.clone().addScaledVector(dir,limit)
+      const hit=b.segmentHit(origin,end)
+      ray.set(origin,dir)
+      ray.far=limit
+      const rendered=ray.intersectObjects(parts,false)[0]
+      assert.equal(!!rendered,!!hit,JSON.stringify([duck,origin,dir,limit]))
+      if(hit){
+        assert.equal(hit.isHead,rendered.object===b.head)
+        near(rendered.distance,hit.t*limit,expected)
+      }
+      comparisons++
+      return hit
+    }
+    for(const x of [-.27,-.23,-.19,-.10,-.03,.06,.145,.19,.211,.249,.29]){
+      for(const sign of [-1,1])
+        compare(vec(0,sign<0?2:-.4,x),vec(0,sign,0),.004)
+    }
+    for(let i=0;i<=72;i++){
+      // Offset the sampled ray a micron from the shared triangle edges.
+      // WebGL fills those edges, CPU back-face culling can reject both.
+      const y=.2+(topCenter(duck)-.2)*i/72+(i===72?-1:1)*1e-6
+      for(const sign of [-1,1]){
+        const eye=vec(0,y,-sign)
+        const dir=vec(0,0,sign)
+        const hit=compare(eye,dir,.00001)
+        assert.ok(hit && !hit.isHead)
+        assert.equal(b.segmentHit(eye,eye.clone().addScaledVector(dir,hit.t*3-.0001)),null)
+        const inside=eye.clone().addScaledVector(dir,hit.t*3+.0001)
+        assert.equal(b.segmentHit(inside,inside).t,0)
+      }
+    }
+  }
+  assert.equal(comparisons,672)
+})
+
+test('crouch and slide share poses across LOD changes, recoil, reversed yaw and reset',()=>{
+  const a=actor(),b=actor()
+  const stand=a.body.geometry
+  for(const low of [true,false]){
+    a.setFarVisuals(low)
+    b.setSimpleVisuals(low)
+    for(const duck of [1,.48,.7,0,1]){
+      const props={crouch:duck,pitch:.46,speed:7.1}
+      a.applyLocomotion(.01,{...props,sliding:true})
+      b.applyLocomotion(.01,{...props,aiming:true,trigger:true})
+      assert.equal(a.body.geometry,b.body.geometry)
+      assert.ok(a.body.geometry.userData.shared)
+      a._updateArmIK()
+      const p=a.armR.handle.clone().applyQuaternion(a.rifle.quaternion).add(a.rifle.position)
+      near(p.distanceTo(a.armR.hand.position),0)
+      near(a.head.position.y,headY(duck))
+      near(a.bottom.position.y-a.bottom.scale.y,0)
+    }
+    a.model.rotation.y=Math.PI/2
+    assert.equal(horizontal(a,-.22,.41).isHead,false)
+    assert.equal(horizontal(a,.22,.41),null)
+    a.model.rotation.y=-Math.PI/2
+    assert.equal(horizontal(a,-.22,.41),null)
+    assert.equal(horizontal(a,.22,.41).isHead,false)
+  }
+  a.resetTarget()
+  assert.equal(a.body.geometry,stand)
+  assert.equal(a.crouch,0)
+})

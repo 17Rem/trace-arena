@@ -9,6 +9,21 @@ export function bindTargetPreview(pv,canvas,syncSize) {
     for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.view===key))
     if(key in views)pv.bot.model.rotation.y=views[key]
   }
+  const duck=panel.querySelector('#target-duck')
+  duck.onclick=()=>{
+    const down=duck.getAttribute('aria-pressed')!=='true'
+    duck.setAttribute('aria-pressed',String(down))
+    duck.textContent=down?'起身':'蹲下'
+  }
+  // Preview the actual stance, including the arm rig, from any view angle.
+  pv.stepStance=dt=>{
+    const target=Number(duck.getAttribute('aria-pressed')==='true')
+    const {bot}=pv
+    if(bot.crouch===target)return
+    const v=bot.crouch+(target-bot.crouch)*Math.min(1,dt*(target?12:17))
+    bot.applyLocomotion(dt,{crouch:Math.abs(v-target)<.006?target:v})
+    bot._updateArmIK()
+  }
   pv.auto=true
   for(const b of buttons)b.addEventListener('click',()=>select(b.dataset.view))
   canvas.addEventListener('pointermove',()=>{

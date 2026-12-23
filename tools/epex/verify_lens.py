@@ -29,11 +29,29 @@ with fresh(args.channel,seed=583) as p:
         }
         return old.apply(this,arguments)
       }
+      // A silent player can remain behind cover for the entire match. Use
+      // page events so the real hearing, stance and movement code are covered.
+      const held=new Set()
+      const press=(code,on)=>{
+        if(held.has(code)===on)return
+        if(on)held.add(code);else held.delete(code)
+        if(code==='fire'){
+          g.canvas.dispatchEvent(new MouseEvent(on?'mousedown':'mouseup',
+            {button:0,buttons:on?1:0,bubbles:true,cancelable:true}))
+        }else window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,bubbles:true,cancelable:true}))
+      }
+      let duckFrames=0
       const view=g.camera.position.clone()
       const dt=1/hz
       performance.now=()=>now
       try{
-        for(let i=0;i<hz*105;i++){
+        for(let i=0;i<hz*150;i++){
+          const t=i/hz,active=g.player.alive&&!g.mpKillcamPlay
+          press('KeyW',active && t%5<2.3)
+          press('KeyA',active && t%4<1.6)
+          press('KeyD',active && t%4>2.2)
+          press('KeyC',active && t%3>.8 && t%3<2.3)
+          press('fire',active && t%2<.23)
           now+=dt*1000;g._time+=dt;g.updatePlaying(dt,now)
           if(g.state!=='playing')break
           if(!g.mpKillcamPlay){last=null;continue}
@@ -41,6 +59,13 @@ with fresh(args.channel,seed=583) as p:
           if(!last)activations++
           if(last&&last.t>f.t)bad.push(['rewind',last.t,f.t])
           views++
+          const self=f.entities.find(p=>p.id===k.victimId),unit=g._kcVictim
+          if(!k.deadTriggered && self?.alive && unit?.model.visible && self.crouch>.3){
+            duckFrames++
+            if(Math.abs(unit.crouch-self.crouch)>.0001 ||
+                Math.abs(unit.head.position.y-(1.60-.38*self.crouch))>.0001 ||
+                unit.body.geometry.parameters.heightSegments<=1)bad.push(['stance',self.crouch,unit.crouch])
+          }
           errAds=Math.max(errAds,Math.abs(g.gun.ads-e.scope))
           if(!last?.deadTriggered && k.deadTriggered)dies++
           if(g.gun.current!==e.weapon)drops++
@@ -56,13 +81,15 @@ with fresh(args.channel,seed=583) as p:
           last={t:f.t,deadTriggered:k.deadTriggered}
         }
       }finally{
+        for(const code of held)press(code,false)
         g.onEnemyShot=old;delete performance.now
       }
-      return {views,shots,dies,activations,liveShot,scoped,blocked,err,errPos,errRay,errAds,drops,seen:[...seen],bad:bad.slice(0,4)}
+      return {views,shots,duckFrames,dies,activations,liveShot,scoped,blocked,err,errPos,errRay,errAds,drops,seen:[...seen],bad:bad.slice(0,4)}
     }""",args.hz)
     print(args.hz,'Hz',result,flush=True)
     (out/f'comparison-{args.hz}.json').write_text(json.dumps(result,indent=2),'utf8')
     assert not result['bad'] and not result['blocked'] and not result['drops'],result
+    assert result['duckFrames']>0,result
     assert result['views']>=args.hz and result['activations']>=2 and result['dies']>=1,result
     assert result['shots']>=4 and result['liveShot']>100 and result['scoped']>=1,result
     for key in ('err','errPos','errRay','errAds'):

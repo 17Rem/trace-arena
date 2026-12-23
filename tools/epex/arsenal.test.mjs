@@ -130,7 +130,7 @@ test('a beam can find the head later in the same burst and melee preserves aim s
   assert.equal(ticks,25)
 })
 
-test('porcelain double chime is decoded once without silence or a clipped tail',t=>{
+test('two independent ceramic contacts decode once with silent boundaries',t=>{
   const file=new URL('./foley/cup.wav',import.meta.url)
   if(!existsSync(file))return t.skip('Optional local audio fixture')
   const pcm=readFileSync(file).subarray(44)
@@ -142,23 +142,62 @@ test('porcelain double chime is decoded once without silence or a clipped tail',
   primeBell(kit,pcm.toString('base64'))
   const samples=kit._bell.buffer.getChannelData(0)
   assert.ok(samples.every((x,i)=>x===pcm.readInt16LE(i*2)/32768))
-  assert.ok(samples[0]===0&&samples.at(-1)===0)
-  assert.ok(samples.slice(0,120).some(x=>Math.abs(x)>.25))
-  assert.ok(samples.some(x=>Math.abs(x)>.99))
-  assert.ok(samples.slice(-240).every(x=>Math.abs(x)<.03))
+  for(const segment of [samples.slice(0,3024),samples.slice(3024)]){
+    assert.ok(segment[0]===0 && segment.at(-1)===0)
+    assert.ok(segment.slice(0,120).some(x=>Math.abs(x)>.25))
+    assert.ok(segment.some(x=>Math.abs(x)>.99))
+    assert.ok(segment.slice(-72).every(x=>Math.abs(x)<.03))
+  }
 })
 
+function impactKit(){
+  const played=[],stops=[],surfaces=[]
+  const ctx={currentTime:1,
+    createBufferSource:()=>({
+      playbackRate:{},connect(){},
+      start(t,offset,duration){played.push({rate:this.playbackRate.value,t,offset,duration})},
+      stop(t){stops.push(t)}
+    }),
+    createGain:()=>({gain:{setTargetAtTime(){}},connect(){}})}
+  const kit={ctx,master:{},enabled:true,bellVolume:1,_bell:{last:-Infinity,count:0,buffer:{}},
+    _pick:key=>key,_play:sample=>surfaces.push(sample)}
+  return {kit,ctx,played,stops,surfaces}
+}
+
 test('audio catch-up cannot stack bells and a muted cue allocates nothing',()=>{
-  const played=[]
-  const ctx={currentTime:1,createBufferSource:()=>({playbackRate:{},connect(){},start(t){played.push([this.playbackRate.value,t])}}),
-    createGain:()=>({gain:{},connect(){}})}
-  const kit={ctx,master:{},enabled:true,bellVolume:1,_bell:{last:-Infinity,count:0,buffer:{}}}
+  const {kit,ctx,played,stops}=impactKit()
   playBell(kit)
   ctx.currentTime+=.003;playBell(kit)
   ctx.currentTime+=.055;playBell(kit,false,true)
   assert.equal(played.length,2)
-  assert.ok(played[1][0]>played[0][0])
+  assert.ok(played[1].rate>played[0].rate)
+  assert.equal(played[1].offset,0)
+  assert.equal(stops.length,1)
   kit.bellVolume=0;ctx.currentTime+=1;playBell(kit)
   kit.enabled=false;kit.bellVolume=1;playBell(kit)
   assert.equal(played.length,2)
+})
+
+test('one contact per bullet, a lighter rim between accents, full sound after a pause',()=>{
+  for(const rpm of [1020,950,900,620]){
+    const {kit,ctx,played,stops,surfaces}=impactKit()
+    for(let i=0;i<8;i++){
+      playBell(kit,false,false,1,i<3)
+      ctx.currentTime+=60/rpm
+    }
+    assert.equal(played.length,8)
+    assert.deepEqual(surfaces,Array(3).fill('hitShield').concat(Array(5).fill('hitFlesh')))
+    for(const [i,voice] of played.entries()){
+      assert.equal(voice.offset,i%2 ? .126 : 0)
+      assert.equal(voice.duration,i%2 ? .064 : .126)
+      assert.ok(Math.abs(voice.t-1-i*60/rpm-.007)<1e-9)
+    }
+    assert.ok(stops.length>=4)
+    ctx.currentTime+=.3;playBell(kit)
+    assert.equal(played.at(-1).offset,0)
+    assert.equal(kit._bell.count,0)
+    ctx.currentTime+=60/rpm;playBell(kit,true)
+    assert.equal(played.at(-1).offset,0)
+    assert.equal(surfaces.length,9)
+  }
 })

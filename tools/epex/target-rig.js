@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {carryModel} from './weapon-profiles.js'
 import {RADIUS_X, RADIUS_Z, CAP_HEIGHT, HEAD_RADIUS, widthScale, headY,
-  topCenter, targetHit} from './target-shape.mjs'
+  topCenter, targetHit, bodyProfile, BANDS} from './target-shape.mjs'
 import {paints, heads, TEAM_COLOR} from './target-look.mjs'
 import {faceNames,facePose,strokes} from './target-face.mjs'
 
@@ -82,12 +82,36 @@ export function setTargetColor(color) { enemy.color.setHex(color) }
 
 function shape(radial, rings) {
   return {
+    radial,bends:[],
     head:shared(new T.SphereGeometry(1,radial,rings*2)),
     cap:shared(new T.SphereGeometry(1,radial,rings,0,Math.PI*2,0,Math.PI*.5)),
     body:shared(new T.CylinderGeometry(1,1,1,radial,1,true)),
   }
 }
 const regular=shape(32,9), light=shape(16,5)
+// Share a small pose library across all actors, including the preview and
+// replay. Each ring is also used by the analytic ray test in target-shape.
+// Only the intermediate rings move. End normals still meet the two caps.
+function barrel(detail,duck){
+  const p=bodyProfile(duck)
+  if(!p)return detail.body
+  if(detail.bends[p.id])return detail.bends[p.id]
+  const geo=shared(new T.CylinderGeometry(1,1,1,detail.radial,BANDS,true))
+  const {position,normal}=geo.attributes
+  for(let k=0;k<position.count;k++){
+    const i=Math.round((position.getY(k)+.5)*BANDS)
+    const x=position.getX(k),z=position.getZ(k)
+    position.setX(k,x*p.size[i])
+    position.setZ(k,z*p.size[i]+p.z[i])
+    if(i>0 && i<BANDS){
+      const slope=(p.size[i+1]-p.size[i-1]+z*(p.z[i+1]-p.z[i-1]))*BANDS/2
+      const n=1/Math.sqrt(1+slope*slope)
+      normal.setXYZ(k,x*n,-slope*n,z*n)
+    }
+  }
+  geo.computeBoundingSphere()
+  return detail.bends[p.id]=geo
+}
 // A single visible part takes the ordinary mesh path, two or more can use
 // the actor batch. Compile both forms without ever spawning a dummy actor.
 export function targetVariants() {
@@ -195,7 +219,7 @@ export class TargetRig {
     const low=this.simpleVisuals || this.farVisuals
     const geo=low?light:regular
     this.groundShadow.visible=!low && this.alive
-    this.body.geometry=geo.body
+    this.body.geometry=barrel(geo,this.crouch)
     this.top.geometry=this.bottom.geometry=geo.cap
     this.head.geometry=geo.head
     this.armL.thumb.visible=this.armR.thumb.visible=!low
@@ -214,6 +238,7 @@ export class TargetRig {
     const w=widthScale(this), top=topCenter(this.crouch)
     if(this.width===w && this.top.position.y===top)return
     this.width=w
+    this.body.geometry=barrel(this.simpleVisuals || this.farVisuals?light:regular,this.crouch)
     const x=RADIUS_X*w,z=RADIUS_Z*w
     this.bottom.position.y=CAP_HEIGHT
     this.top.position.y=top

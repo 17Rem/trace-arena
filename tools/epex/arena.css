@@ -225,6 +225,7 @@
   text-align:center;font-variant-numeric:tabular-nums
 }
 #death .death-b-hint {margin:0!important;letter-spacing:0;color:#c4d3df}
+#death .skip-hint {color:#95f7e1}
 #death kbd {
   display:inline-block;padding:2px 4px;font:inherit;color:white;
   border:1px solid #c4d7e78a;border-radius:4px;background:#eaf8ff14
@@ -238,6 +239,14 @@ html.touch-mode #death .death-loadout {
   font-size:12px;line-height:1;font-weight:700;background:#254646;color:#98fbe3
 }
 html.touch-mode #death .death-loadout:active {background:#30645d}
+html.touch-mode #death #death-skip {background:#90f4d9;color:#0c2b2c}
+html.touch-mode #death #death-skip:active {background:#62d2bc}
+html.touch-mode #death .death-loadout::before {inset:-5px -4px}
+html:not(.touch-mode) #death .ov-kicker {max-width:min(32vw,250px);overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px) {
+  #death .death-card .ov-kicker {display:none}
+  #death .death-card {gap:8px;padding:0 8px;font-size:12px}
+}
 /* Leave the pause menu and scoreboard usable. Keep the saved touch layout
    intact and restore the controls as soon as the player comes back. */
 #death.on ~ #touch-ui:not(.editing) [data-tkey]:not(.tu-score,.tu-menu,[data-tkey=chat]),

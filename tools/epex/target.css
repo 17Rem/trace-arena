@@ -63,12 +63,15 @@
   min-height:0;max-height:none;background:transparent;border:0;touch-action:none
 }
 #operator-pop .op-preview span {font-size:11px;text-align:center;color:#99b2c9;letter-spacing:.04em}
-.tp-angles {display:flex;gap:4px;padding:3px;border-radius:9px;align-self:center;width:min(100%,290px);background:#030e19b3}
+.tp-angles {display:flex;gap:4px;padding:3px;border-radius:9px;align-self:center;width:min(100%,328px);background:#030e19b3}
 .tp-angles button {
   color:#bdd0e1;cursor:pointer;font-size:13px;font-weight:600;border:0;letter-spacing:.04em;
   flex:1;min-width:0;min-height:0;background:transparent;padding:0;height:32px;border-radius:7px
 }
 .tp-angles button[aria-pressed=true] {background:#254456;color:var(--mint)}
+#target-duck {position:relative;margin-left:6px;color:var(--mint)}
+#target-duck::before {content:'';position:absolute;left:-5px;top:22%;height:56%;width:1px;background:#96bed143}
+.tp-angles #target-duck[aria-pressed=true] {color:#061925;background:var(--mint)}
 #operator-pop button:focus-visible {outline:2px solid var(--mint);outline-offset:2px}
 @media (max-width:720px),(max-height:545px) {
   #menu #operator-pop {padding:13px 16px;gap:10px;width:min(756px,96vw)!important;max-height:97vh!important}

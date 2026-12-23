@@ -64,7 +64,7 @@ export function patchImpact(path,src,replace,splice){
     patch('  hit(head = false, shield = false, broke = false, gainScale = 1) {',
       '  hit(head = false, shield = false, broke = false, gainScale = 1, killed = false) {')
     patch('    if (broke) return;\n    gainScale *= HIT_GAIN;',
-      `    if(head && this.bellVolume>0)return playBell(this,broke,killed,gainScale);
+      `    if(head && this.bellVolume>0)return playBell(this,broke,killed,gainScale,shield);
     // With the chime off, keep ordinary flesh and shield feedback.
     if (broke) return;
     gainScale *= HIT_GAIN;`)

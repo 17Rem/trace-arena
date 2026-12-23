@@ -92,7 +92,7 @@ export {setTargetColor as setBotColor};
 
 `)
     cut('        // 持枪待机动画：','        // 自转：拖拽中暂停',
-      '        const bot=pv.bot;\n')
+      '        const bot=pv.bot;\n        pv.stepStance(dt);\n')
     patch('if (pv.idleT > 2) bot.model.rotation.y += dt * 0.55;',
       'if(pv.auto && pv.idleT>1.5)bot.model.rotation.y+=dt*.46;')
     patch('    setBotColor(bot.hex);',`    setBotColor(bot.hex);
