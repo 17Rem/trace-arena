@@ -1,6 +1,7 @@
 import {targetHit, headY} from './target-shape.mjs'
 import {recordRay} from './lens.mjs'
 import {headScale} from './arsenal.mjs'
+import {rangedDamage} from './balance.mjs'
 
 // Range lanes extend to 100 metres. Use a finite segment so collision ordering
 // stays the same for a shotgun pellet, a beam tick and an ordinary bullet.
@@ -46,11 +47,13 @@ export function instantShot(g,origin,dir,visual,skip,shooter,damage,sphere,tier,
     if(normal)g.effects.impact(point,normal)
     return
   }
+  const id=shooter?shooter.fireWeapon:g.settings.weapon
+  if(isHead && (!shooter || g.mpLocalSim))damage*=headScale(id)
+  damage=rangedDamage(id,damage,origin.distanceTo(point))
   if(!shooter){
-    g.onBotHit(actor,hit,isHead,null,batch)
+    g.onBotHit(actor,hit,isHead,damage,batch)
     return
   }
-  if(isHead && g.mpLocalSim)damage*=headScale(shooter.fireWeapon)
   if(actor===g.player) {
     const shield=actor.shield>0
     const color=parseInt(tier(actor.maxShield||100).color.slice(1),16)

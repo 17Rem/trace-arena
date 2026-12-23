@@ -31,9 +31,9 @@ test('retired IDs migrate without clobbering a retained gun or an intentional pa
 
 test('the readout is computed from the same hits, including fractional head damage',()=>{
   assert.deepEqual(gunIds.map(headScale),[1.5,1.5,2,2,80/45,1,2,2])
-  const smg=weaponNumbers({id:'tr9',dmgBody:13,dmgHead:19.5,rpm:950})
+  const smg=weaponNumbers({id:'tr9',dmgBody:13,dmgHead:19.5,rpm:850})
   assert.equal(smg.head,19.5)
-  assert.equal(smg.bodyDps,13*950/60)
+  assert.equal(smg.bodyDps,13*850/60)
   const pump=weaponNumbers({id:'sg12',dmgBody:16,dmgHead:16,pellets:8,rpm:82})
   assert.equal(pump.body,128)
   assert.equal(pump.head,128)

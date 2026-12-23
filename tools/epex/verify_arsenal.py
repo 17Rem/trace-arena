@@ -300,6 +300,12 @@ def phone(p,out):
             tap(p,'[data-catalogweapon=sg12]')
             assert p.evaluate('__rangeGame._catalogPrev.gunId==="sg12" && !__rangeGame.skinOf')
             assert '128' in p.inner_text('#catalog-stats')
+            hands.swipe(hit(p,'#catalog-metres'),70,0)
+            assert int(p.input_value('#catalog-metres'))>=25
+            assert p.locator('.data-row strong').all_text_contents()[:3]==['32']*3
+            hands.swipe(hit(p,'#catalog-metres'),-230,0)
+            assert int(p.input_value('#catalog-metres'))<=7
+            assert p.locator('.data-row strong').all_text_contents()[:3]==['128']*3
         if w==844:
             tap(p,'[data-catalogweapon=cr7]')
         p.screenshot(path=out/(label+'.jpg'),quality=94,scale='css')

@@ -1,4 +1,5 @@
 import {arsenal,revolverSpec as spec,headScale} from './arsenal.mjs'
+import {handling} from './balance.mjs'
 
 function revolver(entry,shared,replace){
   if(shared){
@@ -12,7 +13,7 @@ function revolver(entry,shared,replace){
     dmgBody: ${spec.body}, dmgHead: ${spec.head},
     bulletSpeed: 240, bulletDrop: 10,
     spreadHip: 0, spreadAds: 0, growthHip: 0, growthAds: 0, spreadMax: 0,
-    unityOptic: true, adsFovScale: 1, adsMoveScale: 1, vmZoom: 46,
+    unityOptic: true, adsFovScale: 1, vmZoom: 46,
     kickHip: 1.04, kickAds: 0.46, shakePerShot: 0.022, shakeMax: 0.10,
     vmMuzzleRise: 0.38, vmMuzzleStiff: 980, vmMuzzleDamp: 52,
     vmMuzzleAds: 0.43, vmAdsStab: 0.96, adsPitchMul: 0.55,
@@ -42,6 +43,16 @@ function table(src,shared,replace){
     if(definition===raw)throw Error('Missing weapon label for '+key)
     let row=id==='p9'?revolver(definition,shared,replace):definition
     if(id==='kx4'&&!shared)row=row.replaceAll('0.006, -0.850','0.006, -0.624')
+    const profile=handling[id]
+    if(profile){
+      row=replace(row,'    mag: ','    adsMoveScale: '+profile.ads+',\n    mag: ')
+      if(profile.rpm)row=replace(row,'rpm: 950,','rpm: '+profile.rpm+',')
+    }
+    if(id==='kx4'&&!shared)row=replace(row,'growthAds: 0.012,','growthAds: 0.002,')
+    if(id==='sg12'&&!shared){
+      row=replace(row,'pellets: 8, pelletSpread: 3.0,','pellets: 8,')
+      row=replace(row,'spreadHip: 3.4, spreadAds: 2.4,','spreadHip: 2.4, spreadAds: 1.7,')
+    }
     const multiplier=headScale(id)
     if(shared){
       const old=row.match(/headMul: [^,]+,/)
@@ -78,7 +89,24 @@ export function patchWeapons(path,src,replace,splice){
     patch('const v = Math.round(amount);','const v=Math.round(amount*10)/10;')
     patch('String(Math.round(item.sum))','String(Math.round(item.sum*10)/10)')
   }
+  if(path==='range/game/player.js'||path==='range/game/bots.js'){
+    src="import {damageRemainder} from 'epex-extra/balance.mjs';\n"+src
+    patch('this.shield -= absorbed;', 'this.shield = damageRemainder(this.shield,absorbed);')
+    patch('this.hp -= rest;', 'this.hp = damageRemainder(this.hp,rest);')
+    if(path==='range/game/bots.js')patch('if (this.shield <= 0 && rest > 0) broke = true;',
+      'if (this.shield <= 0) broke = true;')
+  }
   if(path==='range/game/feel.js'){
+    src="import {handling,precisionCone,startCycle} from 'epex-extra/balance.mjs';\n"+src
+    patch('    this.shots = 0;', '    this.shots = 0;\n    this.cycles = Object.create(null);')
+    patch('    const interval = 60000 / w.rpm;',
+      '    if (now < this.cycles[w.id]?.until) return false;\n    const interval = 60000 / w.rpm;')
+    patch('    if (!auto) this.semiLatch = true;',
+      '    startCycle(this,w,now);\n    if (!auto) this.semiLatch = true;')
+    patch('  spreadDeg(w, ads, { speed = 0, onGround = true, crouch = 0, crouchHeld = false } = {}) {',
+      `  spreadDeg(w, ads, state = {}) {
+    if(handling[w.id]?.cycle)return precisionCone(w,this.spread,ads,state.scope??0,state);
+    const {speed=0,onGround=true,crouch=0,crouchHeld=false}=state;`)
     patch('    const table = w.pattern;', "    this.returnRate=w.id==='p9'?14:5;\n    const table = w.pattern;")
     patch('const k = 1 - Math.exp(-5.0 * dt);','const k = 1 - Math.exp(-(this.returnRate||5)*dt);')
   }
@@ -124,6 +152,25 @@ export function patchWeapons(path,src,replace,splice){
       "    const j = (weapon==='p9'?.82:weapon==='rk9'?.86:weapon==='tr9'?.93:1)*(1+(Math.random()-.5)*.07);    // ±5% 微变调")
   }
   if(path==='range/game/main.js'){
+    src="import {pelletRay,pumpSwapSeconds} from 'epex-extra/balance.mjs';\n"+src
+    patch('    selectMagazine(this,i,prevSlot);\n    this.setWeapon(id, true);',
+      `    selectMagazine(this,i,prevSlot);
+    const swapTime=pumpSwapSeconds(this.feel,this.settings.weapon,id,performance.now());
+    this.setWeapon(id,true,false,swapTime);`)
+    patch('  setWeapon(id, force = false, keepViewModel = false) {',
+      '  setWeapon(id, force = false, keepViewModel = false, swapTime = 0) {')
+    patch('    if (!keepViewModel) this.gun.setWeapon(id, force);',
+      '    if (!keepViewModel) this.gun.setWeapon(id,force,false,swapTime ? swapTime/2 : undefined);')
+    patch('this.switchCd = swapping ? SWAP_LOCK : (force ? 0 : SWAP_LOCK);',
+      'this.switchCd = swapping ? (swapTime || SWAP_LOCK) : (force ? 0 : SWAP_LOCK);')
+    patch('      { speed: p.speed, onGround: p.onGround, crouch: p.crouch, crouchHeld: p.crouchHeld, deterministic: deterministicRecoil });',
+      '      { scope:this.gun.ads, speed:p.speed, onGround:p.onGround, crouch:p.crouch, crouchHeld:p.crouchHeld, deterministic:deterministicRecoil });')
+    patch('const spread = this.feel.spreadDeg(w, this.aiming, { speed: p.speed,',
+      'const spread = this.feel.spreadDeg(w, this.aiming, { scope:this.gun.ads, speed:p.speed,')
+    patch('    const dir = spreadDir(camDir, recoil.spread, new THREE.Vector3(), right, up);',
+      '    const dir = w.pellets ? camDir : spreadDir(camDir, recoil.spread, new THREE.Vector3(), right, up);')
+    patch('        ? spreadDir(camDir, recoil.spread + rndR(0, w.pelletSpread || 2.4), new THREE.Vector3(), right, up)',
+      '        ? pelletRay(camDir,right,up,recoil.spread,i)')
     src="import {thumbnail} from 'epex-extra/armory.js';\n"+src
     patch('    const gunState = {\n      reloading: this.reloading,',`    const gunState = {
       rounds: this.mpKillcamPlay ? null : this.ammo[this.gun.current]?.mag,

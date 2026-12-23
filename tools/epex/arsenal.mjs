@@ -1,3 +1,5 @@
+import {handling,rangedDamage} from './balance.mjs'
+
 // Stable IDs preserve loadouts, animations, sounds and replay samples intact.
 // Order doubles as the two rows in the loadout picker.
 export const arsenal = {
@@ -51,12 +53,14 @@ const headScales={vx9:1.5,tr9:1.5,kx4:2,rk9:2,p9:revolverSpec.head/revolverSpec.
   sg12:1,sr50:2,cr7:2,kn:1}
 export const headScale=id=>headScales[id]??1
 const fmt=n=>String(Math.round(n*100)/100)
-export function weaponNumbers(w){
-  const count=w.pellets||1,body=w.dmgBody*count,head=w.dmgHead*count
-  return {body,head,bodyDps:body*w.rpm/60,headDps:head*w.rpm/60,scale:head/body}
+export function weaponNumbers(w,metres=0){
+  const count=w.pellets||1
+  const body=rangedDamage(w.id,w.dmgBody,metres)*count
+  const head=rangedDamage(w.id,w.dmgHead,metres)*count
+  return {body,head,bodyDps:body*w.rpm/60,headDps:head*w.rpm/60,scale:w.dmgHead/w.dmgBody}
 }
-export function gunStats(w){
-  const {body,head}=weaponNumbers(w)
+export function gunStats(w,metres=0){
+  const {body,head}=weaponNumbers(w,metres)
   // The spherical head and capsule are the only damaging surfaces. Lower
   // capsule hits have the same value as torso hits. Arms are visual only.
   return [
@@ -66,17 +70,44 @@ export function gunStats(w){
     ['换弹',w.knife?'—':w.pellets?'逐发装填':fmt(w.reloadTime)+' 秒']
   ]
 }
-function damageNote(w){
-  if(w.pellets)return '单发满喷 · '+w.pellets+' 颗弹丸 × '+w.dmgBody+' 伤害'
-  if(w.id==='cr7')return '完整一束 · '+w.laserTicks+' × '+w.laserDmg+' 持续伤害 + '+w.finDmg+' 收尾 · 每束 2 格'
+function damageNote(w,band){
   if(w.knife)return '单次挥砍 · 各部位伤害相同'
+  if(band){
+    const range=band.full+' 米内满伤 · '+band.end+' 米起保留 '+fmt(band.floor*100)+'%'
+    return w.pellets?range+' · '+w.pellets+' 颗全中 · 双喷间隔 '+fmt(60/w.rpm)+' 秒':range+' · 中间逐步降低'
+  }
+  if(w.id==='cr7')return '完整一束 · '+w.laserTicks+' × '+w.laserDmg+' 持续伤害 + '+w.finDmg+' 收尾 · 每束 2 格'
+  if(w.id==='sr50')return '完全开镜时精度最高 · 双狙间隔 '+fmt(60/w.rpm)+' 秒'
+  if(w.id==='p9')return '腰射无散布 · 1× 红点'
   return '单发伤害 · 躯干与下半身共用命中区'
 }
 export function renderWeaponData(w,summary,stats){
-  const n=weaponNumbers(w)
+  const band=handling[w.id]?.range
+  const speed=w.knife?'':'<span class="data-ads">开镜移速 '+fmt(w.adsMoveScale*100)+'%</span>'
+  const slider=band?'<div class="data-distance"><label for="catalog-metres">目标距离</label><output for="catalog-metres"></output>'+
+    '<input id="catalog-metres" aria-label="目标距离（米）" type="range" min="1" max="50" step="1">'+speed+'</div>':''
+  stats.innerHTML='<div class="data-row"></div><div class="data-note">'+slider+
+    '<div class="data-detail"><span>'+damageNote(w,band)+'</span>'+(band?'':speed)+'</div></div>'
+  const row=stats.querySelector('.data-row'),input=stats.querySelector('input'),output=stats.querySelector('output')
   const metric=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>'
-  summary.innerHTML='<div class="data-name"><b>'+w.name+'</b><span>'+w.role+'</span></div>'+
-    metric('躯干 DPS',fmt(n.bodyDps))+metric('爆头 DPS',fmt(n.headDps))+metric('爆头倍率',fmt(n.scale)+'×')
-  stats.innerHTML='<div class="data-row">'+gunStats(w).map(([lab,num])=>metric(lab,num)).join('')+
-    '</div><div class="data-note">'+damageNote(w)+'</div>'
+  function update(){
+    const metres=input?.valueAsNumber||0
+    if(input){
+      stats.dataset.metres=input.value
+      output.value=metres+' 米'
+      input.setAttribute('aria-valuetext',output.value)
+      input.style.setProperty('--travel',(metres-1)*100/49+'%')
+    }
+    const n=weaponNumbers(w,metres)
+    summary.innerHTML='<div class="data-name"><b>'+w.name+'</b><span>'+w.role+'</span></div>'+
+      metric('躯干 DPS',fmt(n.bodyDps))+metric('爆头 DPS',fmt(n.headDps))+metric('爆头倍率',fmt(n.scale)+'×')
+    row.innerHTML=gunStats(w,metres).map(([lab,num])=>metric(lab,num)).join('')
+  }
+  // Keep the distance across weapon changes, and keep the slider itself in
+  // place while dragging, including on a rotated touchscreen.
+  if(input){
+    input.value=stats.dataset.metres||'5'
+    input.addEventListener('input',update)
+  }
+  update()
 }

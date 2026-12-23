@@ -42,6 +42,9 @@ export function modal(g,element,name,onBack){
     }
     // Bot cooldowns use the match clock, which already stops in a modal.
     if(g.feel.nextDue>started)g.feel.nextDue+=elapsed
+    for(const cycle of Object.values(g.feel.cycles)){
+      if(cycle.until>started)cycle.until+=elapsed
+    }
     if(g._kcFadeOutAt>0)g._kcFadeOutAt+=elapsed
     g.mouseDX=g.mouseDY=g.touchDX=g.touchDY=0
     g._last=0

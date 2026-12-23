@@ -80,6 +80,7 @@
 .wslot[data-mag]::after { content:attr(data-mag); margin-left:2px; font-size:12px; font-variant-numeric:tabular-nums; font-weight:700 }
 .wslot.loading { color:#83ffe4; border-color:rgba(103,246,215,.52); opacity:1 }
 .wslot.loading::before { content:""; position:absolute; left:0; bottom:-1px; width:var(--progress,0%); height:2px; background:#70f9d7; box-shadow:0 0 5px #60ffda }
+.wslot.cycling::before { content:""; position:absolute; left:0; bottom:-1px; width:var(--cycle,0%); height:2px; background:#ffbb61; box-shadow:0 0 5px #ffaf4999 }
 #armor-return { position:absolute; left:0; bottom:calc(100% + 7px); padding:4px 12px; font-size:13px; color:#b7ffff; font-weight:800; opacity:0; white-space:nowrap; pointer-events:none; background:linear-gradient(90deg,#092837f2,#174860a0); border-left:3px solid #72e7ff }
 
 /* Single-match menu uses in-engine views instead of remote thumbnails. */

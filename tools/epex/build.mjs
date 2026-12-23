@@ -255,7 +255,7 @@ html = replace(html,'<h3>武器皮肤 <small>WEAPON SKIN</small></h3>','<h3>武�
 html = splice(html,'<div class="mp-row skin-skrow">','<div class="skin-stats"',
   '<div id="weapon-summary" aria-live="polite"></div>\n            ')
 html = splice(html,'<p class="menu-note">每把武器独立涂装','</p>',
-  '<p class="menu-note">DPS 按近距离持续射击计算，不含换弹。拖动枪模可旋转查看。')
+  '<p class="menu-note">DPS 按连续命中计算，不含换弹。调整目标距离可查看伤害变化，拖动枪模可旋转查看。')
 html = html.replaceAll('skin-','catalog-')
 html = replace(html,'死亡布娃娃','靶标退场动画')
 html = replace(html,'简化其他角色与远处动作','简化靶标细节与阴影')

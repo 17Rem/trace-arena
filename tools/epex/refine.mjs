@@ -75,7 +75,7 @@ export function refineModule(path,source,replace,splice) {
   // Resolve against the transforms at trigger time. Do not emulate a ray by
   // giving a projectile a very large velocity or waiting for the next tick.
   cut('      const b = this.spawnBullet(eye, pdir,','    }\n\n    // 充能步枪：激光',
-    '      instantShot(this,eye,pdir,tracerOrigin,footBox,null,0,segSphere,armorTierFor);\n')
+    '      instantShot(this,eye,pdir,tracerOrigin,footBox,null,w.dmgBody,segSphere,armorTierFor);\n')
   cut('    this.spawnBullet(muzzle, dir, true,','    if (!silent) {',
     '    instantShot(this,muzzle,dir,this.mpLocalSim?bot.muzzle.getWorldPosition(muzzle.clone()):muzzle,null,bot,dmg||10,segSphere,armorTierFor);\n')
   source="import {sightLine,eyeOf} from 'epex-extra/duelist.mjs';\n"+source

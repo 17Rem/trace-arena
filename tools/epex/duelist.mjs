@@ -2,6 +2,7 @@
 // Error comes from perception, delayed correction and motion, never a second roll
 // between the reticle and the shot (except physical shotgun pellets).
 import {skills} from './bot-skill.mjs'
+import {pelletRay,precisionCone} from './balance.mjs'
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
 const rand=(a,b)=>a+(b-a)*Math.random()
 const angle=x=>Math.atan2(Math.sin(x),Math.cos(x))
@@ -176,14 +177,13 @@ export function squeeze(b,dt,ctx,target,d,gun,eyeHeight) {
   const muzzle=b.muzzle.getWorldPosition(eye.clone())
   if(ctx.game.segWorld(eye,muzzle,null,true))return
   const dir=sightLine(b,eye.clone())
-  const shotgun=gun.pellets>1
-  const spread=Math.tan((gun.pelletSpread||2.4)*Math.PI/180)
-  const pellets=shotgun?Array.from({length:gun.pellets},()=>{
-    const r=Math.sqrt(Math.random())*spread,u=rand(0,Math.PI*2)
-    const lateral=r*Math.cos(u),vertical=r*Math.sin(u)
-    return dir.clone().set(dir.x+Math.cos(b.yaw)*lateral,dir.y+vertical,
-      dir.z-Math.sin(b.yaw)*lateral).normalize()
-  }):[dir]
+  let pellets
+  if(gun.pellets>1){
+    const right=dir.clone().set(Math.cos(b.yaw),0,-Math.sin(b.yaw))
+    const up=right.clone().cross(dir)
+    const cone=precisionCone(gun,0,b.aiming,b.scope,b._plan.body||b)
+    pellets=Array.from({length:gun.pellets},(_,i)=>pelletRay(dir,right,up,cone,i))
+  }else pellets=[dir]
   // Intent and precision can change between bursts. Automatic fire keeps
   // the weapon's own cadence and stops on lost line of sight.
   if(!b.burstLeft) {

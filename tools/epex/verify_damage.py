@@ -6,7 +6,7 @@ from verify_arsenal import rig
 
 # body damage per pellet (or completed beam), multiplier, shots/min, pellet count
 WEAPONS={
-    'vx9':(12,1.5,1020,1),'tr9':(13,1.5,950,1),
+    'vx9':(12,1.5,1020,1),'tr9':(13,1.5,850,1),
     'kx4':(13,2,900,1),'rk9':(16,2,620,1),
     'p9':(45,80/45,168,1),'sg12':(16,1,82,8),
     'sr50':(110,2,46,1),'cr7':(120,2,40,1)
@@ -17,8 +17,8 @@ FIRE="""rows=>{
   const rand=Math.random
   g.settings.sound=false
   try{
-    // Use a centred pellet pattern so the probe measures the weapon's full
-    // potential at one body part, not the number of pellets lost to spread.
+    // Centre random cones. At 3 m the entire fixed pellet pattern fits
+    // the selected hit area, including the round head.
     Math.random=()=>0
     for(const [id,[body,scale,rpm,count]] of Object.entries(rows)){
       const dealt=[],received=[]

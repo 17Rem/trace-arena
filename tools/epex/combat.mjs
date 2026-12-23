@@ -1,3 +1,5 @@
+import {cycleLeft} from './balance.mjs'
+
 // OW's horizontal angle is quoted at 16:9. Three expects vertical degrees.
 const half = Math.PI / 360
 export const hipVertical = horizontal => Math.atan(Math.tan(horizontal * half) * 9/16) / half
@@ -72,6 +74,17 @@ export function tickMagazines(g, dt) {
         if (node._pct !== pct) {
           node._pct = pct
           node.style.setProperty('--progress', pct + '%')
+        }
+      }
+      // Keep the cyan stow indicator separate from the amber fire interval.
+      const remaining=alive && active && !g.reloading && clip?.mag>0 ?
+        cycleLeft(g.feel,id,performance.now()) : 0
+      if (remaining>0 || node._cycle) {
+        const pct=Math.ceil(remaining*100)
+        if(node._cycle!==pct){
+          node._cycle=pct
+          node.classList.toggle('cycling',pct>0)
+          node.style.setProperty('--cycle',pct+'%')
         }
       }
       if (ready) {

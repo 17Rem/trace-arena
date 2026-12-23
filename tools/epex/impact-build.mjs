@@ -86,8 +86,8 @@ export function patchImpact(path,src,replace,splice){
     `    const pellets = w.pellets || 1;
     const batch=pellets>1?{head:false,hit:false,killed:false,hadShield:false,broke:false}:null;
     for (let i = 0; i < pellets; i++) {`)
-  patch('      instantShot(this,eye,pdir,tracerOrigin,footBox,null,0,segSphere,armorTierFor);\n    }',
-    `      instantShot(this,eye,pdir,tracerOrigin,footBox,null,0,segSphere,armorTierFor,batch);
+  patch('      instantShot(this,eye,pdir,tracerOrigin,footBox,null,w.dmgBody,segSphere,armorTierFor);\n    }',
+    `      instantShot(this,eye,pdir,tracerOrigin,footBox,null,w.dmgBody,segSphere,armorTierFor,batch);
     }
     if(batch?.hit)feedback(this,batch.head,batch);`)
   patch('  onBotHit(bot, hit, isHead, dmgOverride = null) {',

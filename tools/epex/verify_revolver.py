@@ -97,9 +97,9 @@ def strafe(p):
       event('keyup');mouse8(false,2);step8(890,false)
       return speed
     }""")
-    assert math.isclose(check,3.64,abs_tol=.025),check
+    assert math.isclose(check,3.12,abs_tol=.025),check
     result['otherAdsSpeed']=check
-    print('Moving targets and strafing: 8/8 headshots with each sight, 5.2 m/s, other weapon ADS 3.64 m/s',flush=True)
+    print('Moving targets and strafing: 8/8 headshots with each sight, 5.2 m/s, rifle ADS 3.12 m/s',flush=True)
     return result
 
 # Check skill input, both player and bot recording paths, and the regular and

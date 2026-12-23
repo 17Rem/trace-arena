@@ -31,18 +31,30 @@
 
 打开 **武器数据** 可以旋转枪模，查看各部位伤害、爆头倍率和持续射击 DPS。命中区随蹲姿弯曲，躯干与下半身的伤害相同，手臂和枪械只用于显示持枪方向。以下为近距离理论值，射击周期包含单次射击的间隔，不含换弹。霰弹按 8 颗全中计，光束按完整一束计。
 
-| 枪械 | 头部 | 躯干与下半身 | 爆头倍率 | 躯干 DPS |
-| --- | ---: | ---: | ---: | ---: |
-| 骤雨 | 18 | 12 | 1.5× | 204 |
-| 长河 | 19.5 | 13 | 1.5× | 205.83 |
-| 止水 | 26 | 13 | 2× | 195 |
-| 破军 | 32 | 16 | 2× | 165.33 |
-| 点墨 | 80 | 45 | 约 1.78× | 126 |
-| 惊雷 | 128 | 128 | 1× | 174.93 |
-| 望月 | 220 | 110 | 2× | 84.33 |
-| 亡妻 | 240 | 120 | 2× | 80 |
+| 枪械 | 头部 | 躯干与下半身 | 爆头倍率 | 躯干 DPS | 开镜移速 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 骤雨 | 18 | 12 | 1.5× | 204 | 80% |
+| 长河 | 19.5 | 13 | 1.5× | 184.17 | 80% |
+| 止水 | 26 | 13 | 2× | 195 | 60% |
+| 破军 | 32 | 16 | 2× | 165.33 | 60% |
+| 点墨 | 80 | 45 | 约 1.78× | 126 | 100% |
+| 惊雷 | 128 | 128 | 1× | 174.93 | 80% |
+| 望月 | 220 | 110 | 2× | 84.33 | 35% |
+| 亡妻 | 240 | 120 | 2× | 80 | 50% |
 
-**望月和亡妻** 开镜耗时约 140 毫秒，地面横移降至正常速度的 70%，与步枪、冲锋枪相同。望月每匣 5 发，两枪间隔约 1.30 秒，腰射有较大散布。亡妻腰射也沿准星发射光束，需持续跟住目标 0.9 秒才有完整伤害，每匣可打 4 束。
+开镜移速以地面正常步行速度为基准。
+
+**距离与伤害**　所有枪械沿准星即时判定。骤雨和长河的单发躯干伤害在下表所列距离间线性降低，超过最后一档后保持不变。每次伤害保留一位小数，爆头先按倍率计算再取整到十分位。打开「武器数据」拖动目标距离，即可查看对应的部位伤害和 DPS。切换枪械会保留当前试算距离。
+
+| 武器 | 近距离 | 中间距离 | 远距离 |
+| --- | --- | --- | --- |
+| 骤雨 | 15 米内 12 | 25 米 10.5 | 35 米起 9 |
+| 长河 | 20 米内 13 | 30 米 11.7 | 40 米起 10.4 |
+| 惊雷，每颗弹丸 | 7 米内 16 | 12.5 米 10 | 18 米起 4 |
+
+惊雷的 8 颗弹丸按固定图案散开，每颗分别计算距离和命中。面板显示全中时的伤害。长河每分钟 850 发，弹匣 50 发。止水开镜连射更集中，破军保留原有后坐力。望月的散布随开镜进度收紧，完全开镜时最准。亡妻需持续跟住目标 0.9 秒打满一束，收尾后冷却 0.6 秒。
+
+**切枪与射击间隔**　冲锋枪或步枪腰射切枪约 0.34 秒。开镜时先收镜，从冲锋枪切出约 0.44 秒，从步枪切出约 0.46 秒，均计到下一把枪可以开火。两把惊雷之间切换约 0.50 秒，刚开火时换枪会与泵动间隔重叠。两把惊雷的两发之间至少相隔约 0.73 秒，两把望月至少约 1.30 秒。两个枪槽各自记弹，收起 2.5 秒自动装填。枪槽下方的橙色条显示距下次可开火的剩余时间，青色条显示收枪装填进度。
 
 命中头部时，单次伤害和合计数字显示红色。命中身体时，合计数字恢复白色。两种命中都按目标的护甲状态播放打甲、破甲或打肉声，击杀提示保留。可以在 **游戏设置 → 声音** 试听这三种命中声，并分别调整自己的枪声、他人枪声和脚步声。
 
@@ -68,7 +80,7 @@ npm --prefix tools/epex test
 | 模块 | 主要源码 | 用途 |
 | --- | --- | --- |
 | 竞技规则 | `rules.mjs`、`arena.mjs`、`stim.mjs` | 击杀目标、复活保护、双枪装填和技能 |
-| 命中和枪械 | `instant.mjs`、`target-shape.mjs`、`arsenal.mjs` | 即时命中、角色判定和枪械参数 |
+| 命中和枪械 | `instant.mjs`、`target-shape.mjs`、`arsenal.mjs`、`balance.mjs` | 即时命中、角色判定、射程、开镜移速和射击间隔 |
 | 跟枪复盘 | `coach.mjs`、`review.js` | 分析跟枪偏差，回看目标运动与准星轨迹 |
 | 机器人 | `bot-skill.mjs`、`tactics.mjs`、`duelist.mjs`、`footwork.mjs` | 四档感知、交火决策、跟枪、身法和玩家移动控制器 |
 | 战斗反馈 | `target-face.mjs`、`sniper-trails.js`、`footsteps.mjs`、`impact.mjs` | 表情、枪线、方向脚步与命中反馈 |
@@ -84,7 +96,7 @@ npm --prefix tools/epex test
 构建需要自行准备获准使用且版本匹配的原包，放在 `public/epex/` 下，目录内应包含 `range/game/main.js` 和原有资源。构建过程在内存中应用修改。源文件中的定位片段缺失或不唯一时，构建会中止。
 
 1. 安装 Python 3、FFmpeg 和带 WebGL 2 的浏览器。以下示例使用 Microsoft Edge，也可以把 `msedge` 改为已安装的 `chrome` 或 Playwright 的 `chromium`。
-2. 执行 `python -m pip install playwright numpy`。按[音效准备说明](../tools/epex/foley/README.md)生成 `steps.wav`。也可用 `python tools/epex/foley/mix_game.py --from-game TRACE.html` 从下载的 v0.14.0 单文件中恢复脚步声。
+2. 执行 `python -m pip install playwright numpy`。按[音效准备说明](../tools/epex/foley/README.md)生成 `steps.wav`。也可用 `python tools/epex/foley/mix_game.py --from-game TRACE.html` 从下载的 v0.15.0 单文件中恢复脚步声。
 3. 第一次构建时，先生成带占位图的本地单文件，用它渲染预览图，再进行正式构建。
 
 ```sh
@@ -120,6 +132,7 @@ python tools/epex/verify_watch.py --channel msedge --mobile
 python tools/epex/verify_settings.py --channel msedge
 python tools/epex/verify_difficulty.py --channel msedge
 python tools/epex/verify_damage.py --channel msedge
+python tools/epex/verify_balance.py --channel msedge
 python tools/epex/verify_faces.py --channel msedge
 python tools/epex/verify_stability.py --channel msedge
 python tools/epex/verify_trails.py --channel msedge
@@ -129,5 +142,7 @@ python tools/epex/verify_audio.py --channel msedge
 python tools/epex/verify_mouse.py --channel msedge
 python tools/epex/verify_edge_return.py
 ```
+
+`verify_balance.py` 验证切枪、双枪射击间隔、开镜精度和横移速度，并核对 3 到 50 米的即时伤害与面板数据。加上 `--source TRACE.html` 可以直接测试下载版。
 
 `verify_chain.py` 通过游戏声音引擎对比同一组 28 次头部与躯干命中，检查选用的采样和最终波形。纯命中声与带枪声的试听保存在 `output/headshots/`。`verify_round.py --only skip` 检查复活、空格长按和配装。`verify_lens.py` 支持 30、60 和 144 Hz 的模拟步长，逐次对比回放相机与原始射线。`verify.py --live ffa --field arena` 和 `verify.py --live tdm --field forts` 可以让本地对局按真实时间进行到达标结算。

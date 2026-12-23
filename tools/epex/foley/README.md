@@ -6,7 +6,7 @@
 
 ## 准备发行版脚步声
 
-安装 Python 3 和 NumPy，把 [TRACE v0.14.0 单文件](https://github.com/17Rem/trace-arena/releases/download/v0.14.0/TRACE.html) 放在仓库根目录，在根目录执行以下命令。
+安装 Python 3 和 NumPy，把 [TRACE v0.15.0 单文件](https://github.com/17Rem/trace-arena/releases/download/v0.15.0/TRACE.html) 放在仓库根目录，在根目录执行以下命令。
 
 ```sh
 python -m pip install numpy

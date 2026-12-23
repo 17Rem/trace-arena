@@ -189,6 +189,7 @@ export function bindOffline(g,weapons,abilities) {
     watch:g.spectator?.state(),player:g.watching?null:{...unit(g.player),gun:g.settings.weapon,mag:g.ammo?.[g.settings.weapon]?.mag,
       yaw:g.player.yaw,pitch:g.player.pitch,shots:g.stats.shots,hits:g.stats.hits,
       ads:g.gun.ads,aiming:!!g.aiming,ability:g.abilityId(),cooldown:g.abilityCdLeft(),
+      cycleMs:Math.max(0,(g.feel.cycles?.[g.settings.weapon]?.until||0)-performance.now()),
       respawnIn:g.player.alive?0:g.player.deathT,
       kills:g.kills,deaths:g.deaths,damage:g.stats.dmg,grapple:g.grapple?.active},
     bots:g.bots.map(unit), samples:Object.values(g.audio.samples || {}).flat().length
