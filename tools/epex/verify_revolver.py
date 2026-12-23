@@ -120,6 +120,10 @@ SMOKE="""light=>{
   step8(35,false)
   const cd=g.abilityCdLeft()
   b.ability='smoke';b.abilityReadyAt=0;b.hp=32;b._mpTarget=g.player
+  b._aim.lock=g.player;b._aim.engaged=false;b._plan.maneuver=null
+  g._localBotAbilityTick(b,.016)
+  if(b.abilityReadyAt>0)throw Error('Smoke thrown before recognizing the target')
+  b._aim.engaged=true
   g._localBotAbilityTick(b,.016)
   b.ability=null
   step8(2600)

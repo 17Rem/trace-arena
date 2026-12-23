@@ -31,7 +31,7 @@ function releaseInput(g) {
   g._queuedWeaponSwitch = null
   g.mouseDX = g.mouseDY = g.touchDX = g.touchDY = 0
   g.keys.clear()
-  g.mouseBtn.clear()
+  g.combatMouse.leave()
   g.audio.stopReload?.()
   g.releaseTouchResidue()
   g._closeConfirm()
@@ -150,6 +150,7 @@ export function bindOffline(g,weapons,abilities) {
   window.render_game_to_text = () => JSON.stringify({
     state:g.traceModal || (g.offlineResult ? 'results' : g.state),
     kit:g.armory?.state(),
+    difficulty:document.querySelector('#sg-diff .on')?.dataset.v,
     map:g.mapId, mode:g.state==='menu'?document.querySelector('#sg-mode .on')?.dataset.v:g.mpLocalSim ? g.mpMode : g.settings.mode, menu:g.menuOpen,
     axes:'metres, +x right, +y up, facing -z with yaw 0',
     viewport:view,

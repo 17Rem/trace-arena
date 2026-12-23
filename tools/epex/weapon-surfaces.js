@@ -8,22 +8,14 @@ function surfaceMaterial(paints) {
   const count=paints.length
   const colors=new Float32Array(3*count), glow=new Float32Array(3*count)
   const finish=new Float32Array(4*count)
-  function sync() {
-    paints.forEach((p,i)=>{
-      p.color.toArray(colors,3*i)
-      const a=p.emissiveIntensity
-      glow[3*i]=p.emissive.r*a
-      glow[3*i+1]=p.emissive.g*a
-      glow[3*i+2]=p.emissive.b*a
-      finish.set([p.roughness,p.metalness,p.bumpScale,p.envMapIntensity],4*i)
-    })
-  }
-  sync()
-  material.trApplyPalette=apply=>{
-    paints.forEach(apply)
-    sync()
-    material.needsUpdate=true
-  }
+  paints.forEach((p,i)=>{
+    p.color.toArray(colors,3*i)
+    const a=p.emissiveIntensity
+    glow[3*i]=p.emissive.r*a
+    glow[3*i+1]=p.emissive.g*a
+    glow[3*i+2]=p.emissive.b*a
+    finish.set([p.roughness,p.metalness,p.bumpScale,p.envMapIntensity],4*i)
+  })
   material.customProgramCacheKey=()=> 'trace-coatings-'+count
   material.onBeforeCompile=shader=>{
     shader.uniforms.trColors={value:colors}

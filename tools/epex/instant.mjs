@@ -1,5 +1,6 @@
 import {targetHit, headY} from './target-shape.mjs'
 import {recordRay} from './lens.mjs'
+import {headScale} from './arsenal.mjs'
 
 // Range lanes extend to 100 metres. Use a finite segment so collision ordering
 // stays the same for a shotgun pellet, a beam tick and an ordinary bullet.
@@ -37,7 +38,8 @@ export function instantShot(g,origin,dir,visual,skip,shooter,damage,sphere,tier,
   // Batch the lines. Only these visual streaks persist beyond the trigger.
   if(g.settings.gfx.tracers!==false){
     if(g.watching && shooter===g.bots[g.watchSlot])g.spectator.tracer(point)
-    else g.mpTracer(visual||origin,point,shooter?0xffac64:0xffe08a)
+    else g.mpTracer(visual||origin,point,shooter?0xffac64:0xffe08a,
+      shooter?shooter.fireWeapon:g.settings.weapon,!shooter && !g.thirdPerson)
   }
   if(!shooter && (actor || normal))g.recordCurveHit(point)
   if(!actor){
@@ -48,6 +50,7 @@ export function instantShot(g,origin,dir,visual,skip,shooter,damage,sphere,tier,
     g.onBotHit(actor,hit,isHead,null,batch)
     return
   }
+  if(isHead && g.mpLocalSim)damage*=headScale(shooter.fireWeapon)
   if(actor===g.player) {
     const shield=actor.shield>0
     const color=parseInt(tier(actor.maxShield||100).color.slice(1),16)

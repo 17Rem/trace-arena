@@ -16,6 +16,16 @@ export function patchLens(path,source,replace,splice){
       '    if(state.viewSwap>0)this._swDropY=-.6*state.viewSwap**2;\n    const quickSwap = !!this._swPhase')
   }
   if(path!=='range/game/main.js')return source
+  source="import {SniperTrails} from 'epex-extra/sniper-trails.js';\n"+source
+  patch('this.mpTracerBatch = new TracerBatch(this.scene);',
+    'this.mpTracerBatch = new TracerBatch(this.scene);\n    this.sniperTrails=new SniperTrails(this.scene);')
+  patch('    this.mpTracerBatch.clear();','    this.mpTracerBatch.clear();this.sniperTrails.clear();')
+  patch('    this.mpTracerBatch.update(dt);','    this.mpTracerBatch.update(dt);this.sniperTrails.update(dt);')
+  patch('      this.mpTracerBatch.flush();','      this.mpTracerBatch.flush();this.sniperTrails.flush();')
+  patch('  mpTracer(from, to, color = 0xffc08a) {',`  mpTracer(from,to,color=0xffc08a,weapon=null,firstPerson=false) {
+    if(weapon==='sr50')return this.sniperTrails.add(from,to,firstPerson?this.camera:null);`)
+  patch('      this.mpTracer(start, end, 0xffc08a);',
+    '      this.mpTracer(start,end,0xffc08a,msg.weapon,!!this.mpKillcam && msg.shooter===this.mpKillcam.killerId);')
   source="import {stamp,recordFrame,replayLife,driveRemote,attachView,gunState as viewState} from 'epex-extra/lens.mjs';\n"+source
   patch('    const res = this.player.damage(dmg);',
     '    if(shooter && this.mpLocalSim && dmg>=this.player.hp+this.player.shield)recordFrame(this,true);\n    const res = this.player.damage(dmg);')

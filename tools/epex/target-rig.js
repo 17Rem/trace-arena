@@ -3,19 +3,27 @@ import {carryModel} from './weapon-profiles.js'
 import {RADIUS_X, RADIUS_Z, CAP_HEIGHT, HEAD_RADIUS, widthScale, headY,
   topCenter, targetHit} from './target-shape.mjs'
 import {paints, heads, TEAM_COLOR} from './target-look.mjs'
+import {faceNames,facePose,strokes} from './target-face.mjs'
 
 // A view-relative soft light keeps the target readable in both direct sun and
 // deep shade. Opaque depth-tested geometry still disappears behind cover.
 // Three's normal chunk also handles non-uniformly scaled instance matrices.
-function finish(hex,painted=false) {
-  const color = new T.Color(hex)
+function finish(hex,painted=false,pose=null) {
+  const color = hex.isColor?hex:new T.Color(hex)
   const m = new T.ShaderMaterial({
     vertexColors:painted,
-    uniforms: {ink:{value:color}},
+    defines:pose===null?{}:{HEAD_FACE:1},
+    uniforms: {ink:{value:color},expression:{value:pose}},
     vertexShader: `
       varying vec3 surfaceColor;
       varying vec3 surface;
+      #ifdef HEAD_FACE
+        varying vec3 localFace;
+      #endif
       void main() {
+        #ifdef HEAD_FACE
+          localFace=position;
+        #endif
         #ifdef USE_COLOR
         surfaceColor=color;
         #else
@@ -29,6 +37,9 @@ function finish(hex,painted=false) {
       }`,
     fragmentShader: `
       uniform vec3 ink;
+      #ifdef HEAD_FACE
+        ${strokes}
+      #endif
       varying vec3 surfaceColor;
       varying vec3 surface;
       void main(){
@@ -38,6 +49,9 @@ function finish(hex,painted=false) {
         float shine = pow(max(0.,dot(n,vec3(-.32,.48,.816))),26.);
         vec3 paint = ink * surfaceColor * (.65 + .42*key + .11*n.y - .25*rim);
         paint += vec3(.115,.125,.15)*shine + vec3(.014,.02,.036)*rim;
+        #ifdef HEAD_FACE
+          paint=expressionColor(paint);
+        #endif
         gl_FragColor = vec4(paint,1.);
         #include <colorspace_fragment>
       }`,
@@ -55,6 +69,14 @@ function shared(geometry) {
 
 const enemy = finish(paints[0].hex), ally = finish(TEAM_COLOR)
 const ballColors = new Map(heads.filter(h=>h.hex!=null).map(h=>[h.id,finish(h.hex)]))
+// Material identity is also the instancing key. Share the base ink by
+// reference so a colour change propagates to every expression at once.
+const faces=new Map([enemy,ally,...ballColors.values()].map(base=>
+  [base,faceNames.map((_,i)=>finish(base.color,false,i))]))
+function express(b,pose){
+  b.expression=faceNames[pose]
+  b.head.material=faces.get(b.ally?ally:ballColors.get(b.outfitId)||enemy)[pose]
+}
 const sleeve = finish(0x495973), glove = finish(0xe2e8ec), weaponFinish=finish(0xffffff,true)
 export function setTargetColor(color) { enemy.color.setHex(color) }
 
@@ -70,7 +92,7 @@ const regular=shape(32,9), light=shape(16,5)
 // the actor batch. Compile both forms without ever spawning a dummy actor.
 export function targetVariants() {
   const group=new T.Group()
-  for(const [geometry,material] of [[regular.body,enemy],[carryModel('vx9').geometry,weaponFinish]]){
+  for(const [geometry,material] of [[regular.body,enemy],[regular.head,faces.get(enemy)[0]],[carryModel('vx9').geometry,weaponFinish]]){
     group.add(new T.Mesh(geometry,material),new T.InstancedMesh(geometry,material,1))
   }
   return group
@@ -166,7 +188,7 @@ export class TargetRig {
     this.outfitId=id
     const color=this.ally?ally:enemy
     this.body.material=this.top.material=this.bottom.material=color
-    this.head.material=this.ally?ally:ballColors.get(id) || color
+    express(this,Math.max(0,faceNames.indexOf(this.expression)))
   }
 
   _setDetail() {
@@ -227,6 +249,7 @@ export class TargetRig {
   }
 
   resetTarget() {
+    this._firingFace=0
     this._fireRecoil=this.aim=this.reloadBlend=this.swap=this.swing=0
     this.flinchFwd=this.flinchT=this.phase=0
     this.crouch=0
@@ -251,6 +274,8 @@ export class TargetRig {
     this.swingSide=combo===0?1:-1
   }
   botFireFX() {
+    this._firingFace=.155
+    express(this,3)
     this.flash.visible=true
     this.flash.material.opacity=1
     this._fireRecoil=1
@@ -260,6 +285,8 @@ export class TargetRig {
   }
 
   applyLocomotion(dt,o={}) {
+    this._firingFace=Math.max(0,this._firingFace-dt)
+    express(this,facePose(o,this._firingFace>0 || this.crBeaming))
     if(o.crouch!=null)this.crouch=o.crouch
     this._updateSpheres()
     const lift=Math.max(0,(o.y||0)-(o.groundY||0))
@@ -279,6 +306,7 @@ export class TargetRig {
     const swing=Math.sin(this.swing*Math.PI)
     const h=this.head.position.y-.46
     const pitch=Math.max(-1.2,Math.min(1.2,o.pitch||0))
+    this.head.rotation.x=.74*pitch
     this.rifle.position.set(.097-.059*this.aim,h+.113*this.aim-.055*this.swap+sway,
       -RADIUS_Z*this.width-.125+.026*this._fireRecoil-.056*swing)
     this.rifle.rotation.set(pitch-.08*(1-this.aim)-.17*(o.sprint||0)+.105*this._fireRecoil

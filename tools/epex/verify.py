@@ -86,16 +86,16 @@ def fire(p):
 
 def verify(p):
     p.wait_for_function('Object.values(__rangeGame.audio.samples || {}).flat().length===68')
-    assert current(p)['samples']==68 and p.evaluate('__rangeGame.audio._bell.buffer.length===4560')
+    assert current(p)['samples']==68 and p.evaluate('__rangeGame.audio._bell.buffer.length===4560 && __rangeGame.audio.footfalls.length===11520')
     assert p.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--amber').trim()") == '#f2a24a'
     for key in ('#menu-play','#menu-create','#menu-rooms'):
         assert not p.is_visible(key)
     snap(p,'menu')
     p.fill('#menu-nick','青岚')
     p.keyboard.press('Tab')
-    p.click('#menu-skins')
+    p.click('#menu-weapon-data')
     p.wait_for_timeout(300)
-    snap(p, 'skins')
+    snap(p, 'weapon-data')
     p.keyboard.press('Escape')
     p.click('#menu-operator')
     p.wait_for_timeout(300)
@@ -240,7 +240,8 @@ with TemporaryDirectory(prefix='EPEX-') as folder, sync_playwright() as driver:
     keep=[c for c in clips if not c.stem.startswith('head_')]
     assert len(clips)==74 and len(keep)==68
     assert all((b64encode(c.read_bytes()) in bundle)==(c in keep) for c in clips)
-    assert b64encode((root/'tools/epex/foley/cup.wav').read_bytes()[44:]) in bundle
+    for name in ['cup.wav','steps.wav']:
+        assert b64encode((root/'tools/epex/foley'/name).read_bytes()[44:]) in bundle
     if opts.release:
         from package_release import DEST, release_bytes
         source=DEST/'TRACE.html'

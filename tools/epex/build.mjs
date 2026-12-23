@@ -25,7 +25,8 @@ if(!existsSync(join(source,'range/game/main.js'))){
   console.error('缺少本地构建输入 public/epex。请使用你获准使用的原包，或运行 npm --prefix tools/epex test 单独检查扩展逻辑。')
   process.exit(1)
 }
-if(!existsSync(join(here,'foley/cup.wav')))throw Error('缺少本地短音效，生成步骤见 tools/epex/foley/README.md')
+for(const file of ['cup','steps'])if(!existsSync(join(here,'foley/'+file+'.wav')))
+  throw Error('缺少 '+file+'.wav，生成步骤见 tools/epex/foley/README.md')
 if(!bootstrap){
   const images=[...rotation.map(id=>id+'.jpg'),...gunIds.map(id=>'guns/'+id+'.png')]
   const missing=images.filter(file=>!existsSync(join(here,'previews',file)))
@@ -45,12 +46,15 @@ for (const file of readdirSync(join(source,'assets/audio/user')).sort()) {
   if (sound.includes("'"+key+"'")) samples[key] = read('assets/audio/user/'+file,'base64')
 }
 if (Object.keys(samples).length !== 68) throw Error('Expected 68 referenced MP3 files')
-const cup=readFileSync(join(here,'foley/cup.wav'))
-if(cup.toString('ascii',0,4)!=='RIFF'||cup.toString('ascii',8,16)!=='WAVEfmt '||
-   cup.readUInt32LE(16)!==16||cup.readUInt16LE(20)!==1||cup.readUInt16LE(22)!==1||
-   cup.readUInt32LE(24)!==24000||cup.readUInt16LE(34)!==16||
-   cup.toString('ascii',36,40)!=='data'||cup.readUInt32LE(40)!==cup.length-44)
-  throw Error('Expected mono PCM16 cup.wav at 24 kHz with a standard wave header')
+function pcm(file,count){
+  const wav=readFileSync(join(here,'foley',file))
+  if(wav.toString('ascii',0,4)!=='RIFF'||wav.toString('ascii',8,16)!=='WAVEfmt '||
+     wav.readUInt32LE(16)!==16||wav.readUInt16LE(20)!==1||wav.readUInt16LE(22)!==1||
+     wav.readUInt32LE(24)!==24000||wav.readUInt16LE(34)!==16||
+     wav.toString('ascii',36,40)!=='data'||wav.readUInt32LE(40)!==count*2||wav.length!==44+count*2)
+    throw Error('Expected '+count+' frames of mono PCM16 at 24 kHz in '+file)
+  return JSON.stringify(wav.subarray(44).toString('base64'))
+}
 
 // Fail loudly on upstream changes instead of silently shipping a partially patched game.
 function replace(src, from, to) {
@@ -74,6 +78,23 @@ function patchMain(src) {
     'function boot() {\n  const game = new RangeGame();\n  window.__rangeGame = game;\n  bindOffline(game,WEAPONS,ABILITIES);\n}\n')
   patch('this.testMode = /[?&]test=1/.test(location.search);',
     "this.testMode = window.__EPEX_NOLOCK__ || /[?&]test=1/.test(location.search);")
+  src="import {bindCombatMouse} from 'epex-extra/combat-mouse.js';\n"+src
+  section('    const onMouseUp = (e) => { this.mouseBtn.delete(e.button);',
+    '    const blockKeysCommon = () =>',
+    '    this.combatMouse=bindCombatMouse(this,onMouseDown);\n\n')
+  patch('      this.pointerLocked = document.pointerLockElement === canvas;',
+    '      this.pointerLocked = document.pointerLockElement === canvas;\n      this.combatMouse.lockChanged();')
+  patch('      if (this.touch || this.pointerLocked) this._enterImmersionOnPlay?.();\n      else this.lockPointer();',
+    '      if (this.touch) this._enterImmersionOnPlay?.();\n'+
+    '      else if (!this.pointerLocked && !this._tabUnlock && !this.uiOpen()) this.lockPointer();')
+  // A chord must never repeat a swap, reload or other action from a held key.
+  for(const key of ['swap','reload','weapon1','weapon2','knife','inspect','pickup']){
+    patch('this.keyHit(...K.'+key+')','K.'+key+'?.includes(b)')
+  }
+  for(const fn of ['openInGameMenu','pause']){
+    const start='  '+fn+'() {\n'
+    patch(start,start+'    this.combatMouse.reset();\n')
+  }
   // Guard the entry points themselves, including canvas click and delayed retry.
   // Test input is confined to the page even when a simulated shot ends in a click.
   for (const method of [
@@ -114,7 +135,7 @@ function patchMain(src) {
   patch('if (!this.mpInMatch && !this.settings.endless && (this.roundTime',
     'if (!this.mpLocalSim && !this.mpInMatch && !this.settings.endless && (this.roundTime')
   section('    // 单人本地局结束：上报战绩后直接返回',"    this.state = 'over';",
-    '    if (this.mpLocalSim) return finishMatch(this);\n')
+    '    if (this.mpLocalSim) return finishMatch(this);\n    this.combatMouse.leave();\n')
   patch("    this.mpShowNextRound(msg);\n    $('mp-scoreboard')",
     "    if (!this.mpLocalSim) this.mpShowNextRound(msg);\n    $('mp-scoreboard')")
   patch("this.askConfirm('离开房间', '确定要离开当前房间 / 对局吗？'",
@@ -136,7 +157,7 @@ const result = await build({
   root, configFile:false, publicDir:false,
   resolve:{alias:{three:join(source,'vendor/three.module.js'),'epex-local':join(here,'offline.js'),'epex-extra':here}},
   define:{__EPEX_AUDIO__:JSON.stringify(samples),__GUN_PICTURES__:JSON.stringify(gunPictures),
-    __EPEX_CUP_PCM__:JSON.stringify(cup.subarray(44).toString('base64'))},
+    __EPEX_CUP_PCM__:pcm('cup.wav',4560),__TRACE_STEP_PCM__:pcm('steps.wav',11520)},
   plugins:[{
     name:'epex-local', enforce:'pre',
     transform(code,id) {
@@ -176,6 +197,7 @@ if (output.length!==1 || output[0].type!=='chunk') throw Error('Expected one scr
 const js = output[0].code.replace(/<\/script/gi,'<\\/script')
 
 const gameCss = text('range/range.css')
+  .replaceAll('skin-','catalog-')
   .replace(/\.dmg-(?:num|float)\.head::after\s*\{[^}]+\}/g,'')
   .replace(/\/\*[^*]*作者[^*]*\*\//g,'')
   .replace(/^[ \t]*(?:html[^\n{}]* )?\.author-[^{]+\{[^{}]*\}/gm,'')
@@ -227,6 +249,12 @@ html = upgradePage(html,replace,splice,bootstrap)
 html = replace(html,'ARENA-X 决斗广场','LOOP 06 霓虹环线')
 html = replace(html,'<span id="spawn-shield-t">1.2</span>', '<span id="spawn-shield-t">3.0</span><button type="button" id="spawn-edit"><kbd>B</kbd> 换配装</button>')
 html = splice(html,'<div class="menu-pop hidden" id="operator-pop">','<div class="menu-pop hidden" id="skin-pop">',local('target.html'))
+html = replace(html,'<h3>武器皮肤 <small>WEAPON SKIN</small></h3>','<h3>武器数据 <small>WEAPON DATA</small></h3>')
+html = splice(html,'<div class="mp-row skin-skrow">','<div class="skin-stats"',
+  '<div id="weapon-summary" aria-live="polite"></div>\n            ')
+html = splice(html,'<p class="menu-note">每把武器独立涂装','</p>',
+  '<p class="menu-note">DPS 按近距离持续射击计算，不含换弹。拖动枪模可旋转查看。')
+html = html.replaceAll('skin-','catalog-')
 html = replace(html,'死亡布娃娃','靶标退场动画')
 html = replace(html,'简化其他角色与远处动作','简化靶标细节与阴影')
 html = splice(html,'<i class="c-dot"></i>','<svg class="c-reload"')
@@ -246,4 +274,4 @@ if (/交流群|author-(avatar|home|group|card)|bilibili\.com|B\s*站\s*(?:UID|�
 if (html.includes('</script>') && html.match(/<\/script>/gi).length!==1) throw Error('Unexpected script count')
 const dest = join(root,'EPEX单机版.html')
 writeFileSync(dest,html)
-console.log(dest, (Buffer.byteLength(html)/1024/1024).toFixed(2)+' MiB', Object.keys(samples).length+' MP3 + 1 PCM')
+console.log(dest, (Buffer.byteLength(html)/1024/1024).toFixed(2)+' MiB', Object.keys(samples).length+' MP3 + 2 PCM')

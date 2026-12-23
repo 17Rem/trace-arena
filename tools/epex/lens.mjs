@@ -19,15 +19,16 @@ export function actorPose(g,b){
     id:actorId(g,b),bot,alive:b.alive,team:bot&&g.mpMode==='tdm'?g.mpLocalBotTeam(b):0,
     x,y,z,yaw:b.yaw||0,pitch:b.pitch||0,crouch:b.crouch||0,
     hp:b.hp,armor:b.shield,weapon:bot?b.fireWeapon:g.settings.weapon,
-    vx:(bot?q?.vx:q?.x)||0,vy:(bot?b.vy:q?.y)||0,vz:(bot?q?.vz:q?.z)||0,
+    vx:(bot?q?.vx:q?.x)||0,vy:b.vy??q?.y??0,vz:(bot?q?.vz:q?.z)||0,
     speed:b.speed||0,floor:bot?b._floor??y:b.groundAt?.(x,z)??0,
-    sliding,air:bot?Math.abs(b.vy)>.01:!b.onGround,
-    climbing:!bot && !!(b.climbState && b.climbState!=='none'),
+    sliding,air:bot?(q?.body?!q.body.onGround:Math.abs(b.vy)>.01):!b.onGround,
+    climbing:bot?!!q?.climbing:!!(b.climbState && b.climbState!=='none'),
     sprint:bot?b.action==='sprint'&&!sliding:!sliding&&b.speed>6.2,action:b.action,
     aiming:bot?!!b.aiming:!!g.aiming,scope:bot?b.scope||0:g.gun.ads||0,
     reloading:bot?b.fdReloadT>0&&!b.crBeaming:!!g.reloading,
     reload:bot?Math.max(0,b.fdReloadT):0,swap:bot?b._switchT:0,
     ammo:bot?b.fdMag:g.ammo[g.settings.weapon]?.mag,trigger:bot?g.roundTime-b._lastTrigger<.063:g.firing,
+    fireFace:bot?b.expression==='fire':!!g.firing,
     rig:pos?[pos.x,pos.y,pos.z,rot.x,rot.y,rot.z]:null,
     beam:beam?[beam.x,beam.y,beam.z]:null
   }
@@ -93,7 +94,7 @@ export function driveRemote(u,e,dt){
   u.speed=e.speed
   u.model.rotation.y=e.yaw
   u.applyLocomotion(dt,{speed:e.speed,crouch:e.crouch,y:e.y,groundY:e.floor,vy:e.vy,
-    sliding:e.sliding,climbing:e.climbing,sprint:+e.sprint,pitch:e.pitch,aiming:e.aiming,reloadPose:e.reloading})
+    sliding:e.sliding,climbing:e.climbing,sprint:+e.sprint,pitch:e.pitch,aiming:e.aiming,trigger:e.trigger||e.fireFace,reloadPose:e.reloading})
   if(e.rig){
     u.rifle.position.fromArray(e.rig)
     u.rifle.rotation.set(e.rig[3],e.rig[4],e.rig[5],'YXZ')

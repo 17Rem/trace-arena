@@ -72,6 +72,7 @@ export function bindSpectator(g,weapons){
     if(!g.watching || !g.bots[i] || i===g.watchSlot)return
     if(current())current().group.visible=true
     g.watchSlot=i
+    g.sniperTrails.clear()
     nextHud=0
     tracers.length=0
     ray=rayEnd=null
@@ -194,7 +195,7 @@ export function bindSpectator(g,weapons){
     // already resolved along the bot's actual view ray in the simulation.
     if(b.alive && (tracers.length || ray)){
       const origin=g._kcKillerMuzzle()
-      for(const point of tracers)g.mpTracer(origin,point,0xffe08a)
+      for(const point of tracers)g.mpTracer(origin,point,0xffe08a,b.fireWeapon,true)
       if(ray && b.crBeaming)g.plotCrBeam(ray,origin,rayEnd,dt)
     }
     tracers.length=0

@@ -253,6 +253,10 @@
 #settings .quick-controls .quick-key:hover { border-color:var(--mint);color:var(--mint) }
 #settings .quick-sens .set-item { padding:.63em 0 }
 #settings .quick-sens .tune-raw { border-top:var(--rule);border-bottom:0 }
+#settings #edge-help {border-top:var(--rule);padding:.65em 0;color:#b9cde2}
+#settings #edge-help summary {cursor:pointer;color:var(--mint);font-weight:600}
+#settings #edge-help p {font-size:.94em;line-height:1.6;margin:.65em 0 .4em}
+#settings #edge-help>div {display:flex;gap:.6em;flex-wrap:wrap;margin:.7em 0}
 #settings .quick-sens #raw-status { display:inline;margin-left:1em }
 @media (max-width:960px),(max-height:540px) {
   #settings .tune-find { margin-left:.4em;max-width:21em }

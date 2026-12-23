@@ -12,6 +12,36 @@
 
 机器人观战使用 **1–9** 选择对应编号，**0** 选择第 10 名，触屏可点号码。当前机器人阵亡后，镜头会继续跟随它复活。
 
+## 选择练习难度
+
+| 难度 | 适合练习 | 对手表现 |
+| --- | --- | --- |
+| 普通 | 保持准星平稳 | 较长的横移，偶尔滑铲，转向后需要时间重新瞄准 |
+| 精通 | 读变向和重新跟上 | 长短横移交替，穿插滑铲跳和蹬墙跳 |
+| 困难 | 高强度跟枪 | 更快修正瞄准，利用掩体和落地接滑，择机空中变向 |
+| 地狱 | 连续高压交火 | 更短的反应延迟，更准的预判，仍受转身速度和视线限制 |
+
+对手优先完成眼前的交火。开枪和脚步能让它们转头查看大致方位，只有确认视线后才会开火。它们通过玩家移动控制器完成身法，蹬墙跳需要接触墙面、看向墙、松开向墙移动的按键并再次起跳。四档是游戏中的训练级别，尚未用真人段位校准。
+
+## 枪械和声音
+
+打开 **武器数据** 可以旋转枪模，查看各部位伤害、爆头倍率和持续射击 DPS。躯干与下半身使用同一个碰撞体，手臂和枪械只用于显示持枪方向。以下为近距离理论值，射击周期包含单次射击的间隔，不含换弹。霰弹按 8 颗全中计，光束按完整一束计。
+
+| 枪械 | 头部 | 躯干与下半身 | 爆头倍率 | 躯干 DPS |
+| --- | ---: | ---: | ---: | ---: |
+| 骤雨 | 18 | 12 | 1.5× | 204 |
+| 长河 | 19.5 | 13 | 1.5× | 205.83 |
+| 止水 | 26 | 13 | 2× | 195 |
+| 破军 | 32 | 16 | 2× | 165.33 |
+| 点墨 | 80 | 45 | 约 1.78× | 126 |
+| 惊雷 | 128 | 128 | 1× | 174.93 |
+| 望月 | 220 | 110 | 2× | 84.33 |
+| 亡妻 | 240 | 120 | 2× | 80 |
+
+在 **游戏设置 → 声音** 分别调整自己的枪声、他人枪声、脚步声和爆头叮声。点「命中试听」里的按键可对比单次和连续命中。受击保留伤害方向及边缘提示，重狙的短暂枪线可通过曳光设置关闭。
+
+如果桌面版 Edge 的右键拖动触发浏览器手势，可按 **F2** 打开设置，搜索「手势」。可复制本地文件地址到 Edge 的手势例外列表，或改用点按开镜。游戏不会改动浏览器设置。
+
 游戏单文件发布在 Releases。源码目录包含新增的对战逻辑、界面、构建脚本和测试。作者原包与独立素材没有随源码分发。
 
 ## 快速验证
@@ -32,7 +62,9 @@ npm --prefix tools/epex test
 | 竞技规则 | `rules.mjs`、`arena.mjs`、`stim.mjs` | 击杀目标、复活保护、双枪装填和技能 |
 | 命中和枪械 | `instant.mjs`、`target-shape.mjs`、`arsenal.mjs` | 即时命中、角色判定和枪械参数 |
 | 跟枪复盘 | `coach.mjs`、`review.js` | 分析跟枪偏差，回看目标运动与准星轨迹 |
-| 机器人 | `navigation.mjs`、`tactics.mjs`、`duelist.mjs` | 寻路、掩体、目标记忆、跟枪与开镜 |
+| 机器人 | `bot-skill.mjs`、`tactics.mjs`、`duelist.mjs`、`footwork.mjs` | 四档感知、交火决策、跟枪、身法和玩家移动控制器 |
+| 战斗反馈 | `target-face.mjs`、`sniper-trails.js`、`footsteps.mjs`、`impact.mjs` | 表情、枪线、方向脚步与爆头双叮 |
+| 鼠标 | `combat-mouse.js`、`edge-input.js` | 多键同按、失焦清理和 Edge 鼠标手势处理 |
 | 观战和回放 | `lens.mjs`、`watch.js` | 用同一套视角数据驱动射击回放与第一视角观战 |
 | 地图和模型 | `fields.mjs`、`districts.js`、`target-rig.js`、`weapon-models.js` | 地形、场景、目标和第一视角枪模 |
 | 设置和交互 | `tune.js`、`setting-finder.js`、`sights.js`、`mobile.mjs` | 操作搜索、准星编辑和横屏触控 |
@@ -44,7 +76,7 @@ npm --prefix tools/epex test
 构建需要自行准备获准使用且版本匹配的原包，放在 `public/epex/` 下，目录内应包含 `range/game/main.js` 和原有资源。构建过程在内存中应用修改。源文件中的定位片段缺失或不唯一时，构建会中止。
 
 1. 安装 Python 3、FFmpeg 和带 WebGL 2 的浏览器。以下示例使用 Microsoft Edge，也可以把 `msedge` 改为已安装的 `chrome` 或 Playwright 的 `chromium`。
-2. 执行 `python -m pip install playwright numpy`。按[杯沿碰击声说明](../tools/epex/foley/README.md)在本机生成 `tools/epex/foley/cup.wav`。
+2. 执行 `python -m pip install playwright numpy`。按[音效准备说明](../tools/epex/foley/README.md)生成 `cup.wav` 和 `steps.wav`。也可用 `python tools/epex/foley/mix_game.py --from-game TRACE.html` 从本地 v0.12.0 下载文件恢复这两段音效。
 3. 第一次构建时，先生成带占位图的本地单文件，用它渲染预览图，再进行正式构建。
 
 ```sh
@@ -75,6 +107,15 @@ python tools/epex/verify_lens.py --channel msedge --hz 60
 python tools/epex/verify_watch.py --channel msedge
 python tools/epex/verify_watch.py --channel msedge --mobile
 python tools/epex/verify_settings.py --channel msedge
+python tools/epex/verify_difficulty.py --channel msedge
+python tools/epex/verify_damage.py --channel msedge
+python tools/epex/verify_faces.py --channel msedge
+python tools/epex/verify_stability.py --channel msedge
+python tools/epex/verify_trails.py --channel msedge
+python tools/epex/verify_mix.py --channel msedge
+python tools/epex/verify_audio.py --channel msedge
+python tools/epex/verify_mouse.py --channel msedge
+python tools/epex/verify_edge_return.py
 ```
 
 `verify_lens.py` 支持 30、60 和 144 Hz 的模拟步长，逐次对比回放相机与原始射线。`verify.py --live ffa --field arena` 和 `verify.py --live tdm --field forts` 可以让本地对局按真实时间进行到达标结算。

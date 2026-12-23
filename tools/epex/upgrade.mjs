@@ -1,4 +1,5 @@
 import {matchMaps} from './fields.mjs'
+import {skills} from './bot-skill.mjs'
 import {readFileSync} from 'node:fs'
 
 // Transform a throwaway copy of the supplied modules. All substitutions are
@@ -79,11 +80,22 @@ export function upgradeModule(path,source,replace,splice) {
   if (path==='range/game/bots.js') {
     source="import {botStep} from 'epex-extra/tactics.mjs';\nimport {squeeze} from 'epex-extra/duelist.mjs';\nimport {adsTimeFor as scopeTime} from './config.js?v=20261218ads7';\n"+source
     section('  updateMatchBot(dt, ctx) {','    this.group.position.copy(this.pos);',
-      '  updateMatchBot(dt, ctx) {\n    const {target,dist,mx,mz,floor,sliding,sprint}=botStep(this,dt,ctx,WEAPONS,PLAYER,eyeHeight,scopeTime);\n')
+      '  updateMatchBot(dt, ctx) {\n    const {target,dist,mx,mz,floor,sliding,sprint}=botStep(this,dt,ctx,WEAPONS,eyeHeight,scopeTime);\n')
     section('  matchFire(dt, ctx, target, dist) {','function dampLocal(',
       '  matchFire(dt,ctx,target,dist){squeeze(this,dt,ctx,target,dist,WEAPONS[this.fireWeapon],eyeHeight);}\n}\n\n')
   }
   if (path !== 'range/game/main.js') return source
+  source="import {skillIndex} from 'epex-extra/bot-skill.mjs';\n"+source
+  patch('    if (moveRes.stepped && p.slideT <= 0) this.audio.step(moveRes.sprint);',
+    '    if (moveRes.stepped && p.slideT <= 0) {this.audio.step(moveRes.sprint);reportStep(this,p,moveRes.sprint);}')
+  patch("this._localAimMul = diff === 'easy' ? 2.2 : (diff === 'hard' ? 0.45 : 1);",
+    "this.botTier=skillIndex(diff);")
+  patch('      aimMul: this._localAimMul || 1,\n','')
+  // Both actors pass their inputs to the very same player controller, including lifts.
+  const lift='    {\n      if (p._updraftEjectT > 0)',end='    const grapplePull = this.grapple.tick(input, now);'
+  const code=source.slice(source.indexOf(lift),source.indexOf(end))
+  section(lift,end,'    this.applyUpdraft(p,input,dt);\n')
+  patch('  simulatePlaying(dt, now) {','  applyUpdraft(p,input,dt){\n'+code+'  }\n\n  simulatePlaying(dt, now) {')
   source="import {drawMark} from 'epex-extra/optics.js';\n"+source
   patch('this.dotHex = dot.hex;', 'this.dotHex=dot.hex; this.applyReticle();')
   patch('alpha: this.settings.dotAlpha });','alpha: this.settings.dotAlpha, color:this.dotHex });')
@@ -104,11 +116,11 @@ export function upgradeModule(path,source,replace,splice) {
   patch('const clock = this.settings.endless', 'const clock = this.mpLocalSim || this.settings.endless')
   patch('diffEl.textContent = `目标 ${limit} 杀 · 剩余 ${clock}`;',
     "diffEl.textContent = (isTdm?'目标 '+limit+' 杀 · ':'') + '用时 ' + clock;")
-  source="import {selectEnemy,reportShot,resetPlan} from 'epex-extra/tactics.mjs';\n"+source
+  source="import {selectEnemy,reportShot,reportStep,resetPlan} from 'epex-extra/tactics.mjs';\n"+source
   patch('      player: p,','      game:this,\n      player: p,')
   patch('  resetLocalBotCombat(bot) {','  resetLocalBotCombat(bot) {\n    faceLane(bot,this.world);\n    resetPlan(bot,this.roundTime);')
   patch('    const target = b._mpTarget && b._mpTarget.alive ? b._mpTarget : this.player;',
-    '    const target=b._mpTarget;\n    if (!target || target.spawnProtect>0 || !this.localBotSees(b.pos.clone().setY(b.pos.y+eyeHeight(b.crouch)),target)) return;')
+    '    const target=b._aim?.lock;\n    if (!target || !b._aim.engaged || b._plan?.maneuver || target.spawnProtect>0 || !this.localBotSees(b.pos.clone().setY(b.pos.y+eyeHeight(b.crouch)),target)) return;')
   patch("kind === 'smoke' && (reloading || hurt || dist > 10)", "kind === 'smoke' && (reloading || hurt)")
   section('  mpPickLocalBotTarget(bot) {','  /** 生成单人本地局的人机',
     '  mpPickLocalBotTarget(bot) {\n    return selectEnemy(this,bot,eyeHeight);\n  }\n\n')
@@ -116,7 +128,7 @@ export function upgradeModule(path,source,replace,splice) {
     '  onEnemyShot(bot, muzzle, dir, dmg, wid, silent, target, pellets) {\n    reportShot(this,bot);')
   source=source.replaceAll('this.stats.shots++;','this.stats.shots++; reportShot(this,this.player);')
   patch('    const startPt = this.pickLocalRespawnPoint(null, true);',
-    '    this.player._heardShot=-Infinity;\n    const startPt = this.pickLocalRespawnPoint(null, true);')
+    '    this.player._heardShot=-Infinity;this.player._footstep=null;\n    const startPt = this.pickLocalRespawnPoint(null, true);')
   source="import {rotation} from 'epex-extra/fields.mjs';\nimport {illuminate} from 'epex-extra/weather.js';\nimport {faceLane,startPad} from 'epex-extra/deploy.mjs';\n"+source
   patch("['arena', 'forts'][Math.floor(Math.random() * 2)]", "rotation[Math.floor(Math.random()*rotation.length)]")
   patch("const mapName = (v) => (v === 'forts' ? 'TWIN-FORTS 双堡对峙' : 'ARENA-X 决斗广场');",
@@ -207,6 +219,9 @@ export function upgradeModule(path,source,replace,splice) {
 
 export function upgradePage(html, replace, splice,bootstrap=false) {
   const patch = (a,b) => {html = replace(html,a,b)}
+  const chips=skills.map(({id,name},i)=>'<button class="chip'+(i?'':' on')+'" data-v="'+id+'" type="button">'+name+'</button>').join('')
+  html=splice(html,'<div class="chip-row" id="sg-diff">','</div></div>',
+    '<div class="skill-choice"><div class="chip-row" id="sg-diff">'+chips+'</div><small id="sg-skill-note" aria-live="polite"></small>')
   patch('鼠标灵敏度（APEX 0.1–10.0）','鼠标灵敏度 · 守望先锋')
   patch('id="v-sens">1.00','id="v-sens">4.00')
   patch('视野 FOV</span><output id="v-fov">104','水平视野 · 16:9</span><output id="v-fov">103')
@@ -215,13 +230,14 @@ export function upgradePage(html, replace, splice,bootstrap=false) {
     ['dotsize',.5,2,.01],['dotalpha',.15,1,.01],['uifont',.8,1.6,.01],
     ['padsens',.2,30,.01],['padadssens',.4,7.2,.01],['gyrosens',.1,3,.01],
     ['touchsize',.6,1.3,.01],['touchalpha',.2,1,.01],
-    ['res',.5,1,.01],['mastervol',0,1,.01],['shotvol',.2,1.6,.01],['bellvol',0,1.5,.01]
+    ['res',.5,1,.01],['mastervol',0,1,.01],['shotvol',0,1.6,.01],['bellvol',0,1.5,.01],
+    ['enemyvol',0,1.5,.01],['stepvol',0,1.5,.01]
   ]) {
     for (const prefix of ['n','o']) {
       const start = 'id="'+prefix+'-'+id+'"'
       const before = html.indexOf(start)
       const original = html.slice(before,html.indexOf('/>',before))
-      const percent=prefix==='n' && ['res','mastervol','shotvol','bellvol'].includes(id)
+      const percent=prefix==='n' && (id==='res'||id.endsWith('vol'))
       const attr = percent ? ' min="'+Math.round(min*100)+'" max="'+Math.round(max*100)+'" step="1" '
         : ' min="'+min+'" max="'+max+'" step="'+step+'" data-phys="'+min+','+max+'" '
       patch(original,original.split(' min=')[0]+attr)

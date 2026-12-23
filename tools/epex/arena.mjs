@@ -21,6 +21,19 @@ export function patchArena(path,source,replace,splice){
   }
   if(path==='range/game/player.js'){
     patch('    if (ads) maxSpeed *= 0.70;', '    if (ads) maxSpeed *= opts.adsMoveScale ?? 0.70;\n    maxSpeed*=this.stimFactor||1;')
+    // The slices behind the slanted surface still block shots and lateral
+    // movement. Sampling their padded box tops turns a ramp into stairs.
+    patch('  topAt(x, z) {\n    let top = 0;\n    for (const o of this.world.obstacles) {',
+      "  topAt(x, z, walking=false) {\n    let top = 0;\n    for (const o of this.world.obstacles) {\n      if(walking && o.kind==='slope')continue;")
+    patch('return Math.max(base, this.topAt(x, z));','return Math.max(base,this.topAt(x,z,true));')
+    // Ground following also raises the feet on an incline. Only a ledge
+    // that still has a significant climb left should pull the hand off the gun.
+    patch('        this.climbT = Math.max(this.climbT, 0.30);\n      } else if (this.pos.y > gy + 0.4)',
+      '        if(gy-this.pos.y>.06)this.climbT=Math.max(this.climbT,.30);\n      } else if (this.pos.y > gy + 0.4)')
+  }
+  if(path==='range/game/gun.js'){
+    patch('const kc = climbBlend;', 'const kc = climbBlend * (1-ads);')
+    patch('const kc = this.climbBlend || 0;', 'const kc = (this.climbBlend || 0) * (1-ads);')
   }
   if(path==='range/game/killcam.js'){
     // Leave half a second after the lethal hit in the three-second replay.

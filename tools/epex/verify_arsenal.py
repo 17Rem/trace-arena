@@ -105,17 +105,17 @@ def loadout(p,out):
         assert '45' in text and '80' in text and '8 发' in text and '1× 红点' in text and '腰射无散布' in text,text
         snapshot(p,out,'loadout-'+mode)
         reload_page(p)
-    p.click('#menu-skins')
-    assert p.locator('#skin-weapon-list b').all_text_contents()==NAMES+['长刃']
-    p.wait_for_selector('#skin-preview')
+    p.click('#menu-weapon-data')
+    assert p.locator('#catalog-weapon-list b').all_text_contents()==NAMES+['长刃']
+    p.wait_for_selector('#catalog-preview')
     for gun in GUNS:
-        p.click('[data-skinweapon='+gun+']')
+        p.click('[data-catalogweapon='+gun+']')
         assert p.evaluate('''id=>{
-            const prev=__rangeGame._skinPrev
+            const prev=__rangeGame._catalogPrev
             return prev.gunId===id&&prev.gun.userData.display.value>0&&prev.gun.name
         }''',gun)==NAMES[GUNS.index(gun)]
-        if gun in ('cr7','p9'):snapshot(p,out,'skin-'+gun)
-    print('Legacy saves, visible thumbnails, names and all eight skin previews OK',flush=True)
+        if gun in ('cr7','p9'):snapshot(p,out,'catalog-'+gun)
+    print('Legacy saves, visible thumbnails, names and all eight data previews OK',flush=True)
     p.evaluate("localStorage.clear()")
     reload_page(p)
 
@@ -249,42 +249,42 @@ def etching(p,out):
 
 def phone(p,out):
     from verify_phone import size
-    tap(p,'#menu-skins')
-    p.wait_for_function('!!__rangeGame._skinPrev?.gun')
+    tap(p,'#menu-weapon-data')
+    p.wait_for_function('!!__rangeGame._catalogPrev?.gun')
     hands=Hands(p)
     for w,h in [(390,844),(844,390),(568,320),(320,568)]:
         size(p,w,h)
         p.wait_for_function("""()=>{
-          const prev=__rangeGame._skinPrev,c=document.getElementById('skin-preview')
+          const prev=__rangeGame._catalogPrev,c=document.getElementById('catalog-preview')
           return c.clientWidth===prev.w&&c.clientHeight===prev.h&&prev.w>265&&prev.h>100
         }""")
-        hit(p,'#skin-pop .pop-close')
-        hit(p,'#skin-stats')
-        hit(p,'#skin-row .chip:last-child')
-        dims=p.evaluate("""()=>{const c=document.getElementById('skin-pop')
+        hit(p,'#catalog-pop .pop-close')
+        hit(p,'#catalog-stats')
+        hit(p,'#weapon-summary')
+        dims=p.evaluate("""()=>{const c=document.getElementById('catalog-pop')
             return [c.clientWidth,c.scrollWidth,c.clientHeight,c.scrollHeight]}""")
         assert dims[0]+1>=dims[1] and dims[2]+1>=dims[3],(w,h,dims)
         label='phone-'+str(w)
         if w==390:
-            angle=p.evaluate('__rangeGame._skinPrev.holder.rotation.y')
-            hands.swipe(hit(p,'#skin-preview'),92,0)
-            delta=p.evaluate('__rangeGame._skinPrev.holder.rotation.y')-angle
+            angle=p.evaluate('__rangeGame._catalogPrev.holder.rotation.y')
+            hands.swipe(hit(p,'#catalog-preview'),92,0)
+            delta=p.evaluate('__rangeGame._catalogPrev.holder.rotation.y')-angle
             assert .80<abs(delta)<1.45,delta
-            item=p.locator('#skin-weapon-list')
+            item=p.locator('#catalog-weapon-list')
             # Real swipe in the vertically scrolling list after page rotation.
             rect=item.bounding_box()
             start=hands.offset((rect['x']+rect['width']/2,rect['y']+rect['height']/2),0,58)
             hands.swipe(start,0,-137)
             assert item.evaluate('s=>s.scrollTop>20')
-            tap(p,'[data-skinweapon=sg12]')
-            tap(p,'#skin-row .chip:nth-child(2)')
-            assert p.evaluate('__rangeGame._skinPrev.gunId==="sg12"&&__rangeGame.skinOf("sg12")!=="standard"')
+            tap(p,'[data-catalogweapon=sg12]')
+            assert p.evaluate('__rangeGame._catalogPrev.gunId==="sg12" && !__rangeGame.skinOf')
+            assert '128' in p.inner_text('#catalog-stats')
         if w==844:
-            tap(p,'[data-skinweapon=cr7]')
+            tap(p,'[data-catalogweapon=cr7]')
         p.screenshot(path=out/(label+'.jpg'),quality=94,scale='css')
-    tap(p,'#skin-pop .pop-close')
-    assert not p.is_visible('#skin-pop')
-    print('Rotated phone skin changer, vertical scroll, model drag and resizing OK',flush=True)
+    tap(p,'#catalog-pop .pop-close')
+    assert not p.is_visible('#catalog-pop')
+    print('Rotated phone weapon data, vertical scroll, model drag and resizing OK',flush=True)
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()

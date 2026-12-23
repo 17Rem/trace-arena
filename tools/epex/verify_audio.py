@@ -5,6 +5,11 @@ import base64, json, wave, argparse
 RENDER_AUDIO = """async withShots => {
   const kit=__rangeGame.audio,rate=kit.ctx.sampleRate
   const ctx=new OfflineAudioContext(1,Math.ceil(4.8*rate),rate)
+  // Live fire wakes a suspended AudioContext. With an offline clock that
+  // call can render the entire interval before the source is connected.
+  // Only advance once every node at this timestamp has been scheduled.
+  const advance=ctx.resume.bind(ctx)
+  ctx.resume=()=>Promise.resolve()
   const comp=ctx.createDynamicsCompressor()
   comp.threshold.value=-18;comp.ratio.value=6
   const master=ctx.createGain()
@@ -22,7 +27,8 @@ RENDER_AUDIO = """async withShots => {
     if(kind==='kill')dummy.kill('p9')
     dummy.hit(kind!=='body',kind==='shield'||kind==='break',kind==='break',1,kind==='kill')
     if(dummy._bell.last>last)notes++
-    return ctx.resume()
+    if(Math.abs(ctx.currentTime-time)>128/rate+1e-6)throw Error('Offline audio advanced during scheduling')
+    return advance()
   }))
   const buf=await ctx.startRendering()
   await Promise.all(periods)
@@ -87,9 +93,21 @@ def verify(p,out):
             before=p.evaluate('__rangeGame.audio._bell.last')
             p.click('[data-listen=head]')
             assert p.evaluate('__rangeGame.audio._bell.last')==before
+    levels={'shot':78,'enemy':65,'step':113}
+    for name,value in levels.items():
+        for amount in (0,value):
+            box=p.locator('#n-'+name+'vol')
+            box.fill(str(amount));box.press('Enter')
+            expected=amount/100
+            values=p.evaluate("""key=>{const g=__rangeGame
+              return [g.audio[key==='shot'?'localVolume':key+'Volume'],g.settings.audio[key+'Vol'],
+                +document.getElementById('o-'+key+'vol').value]}""",name)
+            assert all(abs(v-expected)<1e-6 for v in values),(name,amount,values)
     p.reload()
     ready(p)
     assert p.evaluate('[__rangeGame.audio.bellVolume,__rangeGame.settings.audio.bellVol]')==[.63,.63]
+    read='[__rangeGame.audio.localVolume,__rangeGame.audio.enemyVolume,__rangeGame.audio.stepVolume,__rangeGame.audio.bellVolume]'
+    assert p.evaluate(read)==[.78,.65,1.13,.63]
     p.click('#btn-settings')
     p.click('[data-tabbtn=audio]')
     p.set_viewport_size(dict(width=568,height=320))
@@ -98,7 +116,9 @@ def verify(p,out):
     snapshot(p,out,'audio-sm')
     assert p.evaluate('''()=>{const s=__rangeGame.audio
       s.setVolume(0);const v=s.master.gain.value;s.setVolume(.42);return v===0&&s.master.gain.value>0}''')
-    print('Bell volume, mute, audition and storage OK')
+    p.evaluate("__rangeGame._applyResetUI('audio')")
+    assert p.evaluate(read)==[1,1,1,1]
+    print('Self, opponent, steps, bell, mute, audition, storage and audio reset OK')
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()

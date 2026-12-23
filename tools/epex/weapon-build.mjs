@@ -1,4 +1,4 @@
-import {arsenal,revolverSpec as spec} from './arsenal.mjs'
+import {arsenal,revolverSpec as spec,headScale} from './arsenal.mjs'
 
 function revolver(entry,shared,replace){
   if(shared){
@@ -40,8 +40,20 @@ function table(src,shared,replace){
       ? raw.replace(/name: '[^']+', short: '[^']+'/, "name: '"+meta.name+"', short: '"+meta.name+"'")
       : raw.replace(/code: '[^']+', name: '[^']+'/, "code: '"+meta.name+"', name: '"+meta.name+"', role: '"+meta.role+"', mode: '"+meta.mode+"'")
     if(definition===raw)throw Error('Missing weapon label for '+key)
-    if(id==='kx4'&&!shared)return definition.replaceAll('0.006, -0.850','0.006, -0.624')
-    return id==='p9'?revolver(definition,shared,replace):definition
+    let row=id==='p9'?revolver(definition,shared,replace):definition
+    if(id==='kx4'&&!shared)row=row.replaceAll('0.006, -0.850','0.006, -0.624')
+    const multiplier=headScale(id)
+    if(shared){
+      const old=row.match(/headMul: [^,]+,/)
+      if(!old)throw Error('Missing head multiplier '+id)
+      row=replace(row,old[0],'headMul: '+multiplier+',')
+    }else{
+      const old=row.match(/dmgBody: ([\d.]+), dmgHead: [\d.]+,/)
+      if(!old)throw Error('Missing weapon damage '+id)
+      row=replace(row,old[0],'dmgBody: '+old[1]+', dmgHead: '+(+old[1]*multiplier)+',')
+    }
+    if(id==='cr7')row=replace(row,'finHeadMul: 1.85,','finHeadMul: '+multiplier+',')
+    return row.replace(/((?:dmgHead|headMul|finHeadMul): [\d.]+,)[ \t]+\/\/.*/g,'$1')
   })
   src=replace(src,block[0],'export const WEAPONS = {\n'+retained.join('\n')+'\n};')
   const update=(name,value)=>{
@@ -50,14 +62,22 @@ function table(src,shared,replace){
     src=replace(src,match[0],'export const '+name+' = '+value+';')
   }
   update('WEAPON_ORDER',JSON.stringify(ids))
-  if(!shared)update('SKIN_WEAPON_IDS','WEAPON_ORDER.slice()')
   return src
 }
 
 export function patchWeapons(path,src,replace,splice){
   const patch=(from,to)=>{src=replace(src,from,to)}
   const cut=(a,b,value)=>{src=splice(src,a,b,value)}
-  if(path==='range/game/config.js'||path==='shared/pvp.js')return table(src,path==='shared/pvp.js',replace)
+  if(path==='shared/pvp.js')return table(src,true,replace)
+  if(path==='range/game/config.js'){
+    cut('export const SKIN = {','export const DOT_COLORS =','')
+    cut("  skin: 'standard',","  map: 'arena',",'')
+    return table(src,false,replace)
+  }
+  if(path==='range/game/hud.js'){
+    patch('const v = Math.round(amount);','const v=Math.round(amount*10)/10;')
+    patch('String(Math.round(item.sum))','String(Math.round(item.sum*10)/10)')
+  }
   if(path==='range/game/feel.js'){
     patch('    const table = w.pattern;', "    this.returnRate=w.id==='p9'?14:5;\n    const table = w.pattern;")
     patch('const k = 1 - Math.exp(-5.0 * dt);','const k = 1 - Math.exp(-(this.returnRate||5)*dt);')
@@ -68,18 +88,11 @@ export function patchWeapons(path,src,replace,splice){
   if(path==='range/game/gun.js'){
     src="import {buildArms,indexDrum,cycleParts} from 'epex-extra/weapon-models.js';\n"+src
     patch('import { batchGunMeshes }', 'import { batchGunMeshes, mergeParts }')
-    cut('  const pal = skinPaletteOf(skinId);', '    if (!m.isMeshStandardMaterial) return;',`  const pal = skinPaletteOf(skinId);
-  const painted = new Set();
-  root.traverse(o=>{
-    const m=o.material;
-    if(!o.isMesh || !m || painted.has(m))return;
-    painted.add(m);
-    if(m.trApplyPalette)m.trApplyPalette(apply);
-    else apply(m);
-  });
-  function apply(m){
-`)
-    patch('    m.needsUpdate = true;\n  });\n}\n\nexport function buildGun', '    m.needsUpdate = true;\n  }\n}\n\nexport function buildGun')
+    patch('WEAPON_ORDER, SKIN, adsTimeFor','WEAPON_ORDER, adsTimeFor')
+    cut('export function skinPaletteOf(', 'export function buildGun(', '')
+    cut('  setSkin(skinId, weaponId) {', '  setReticle({', '')
+    patch("    this.skin = 'standard';\n",'')
+    src=src.replace(/^ *\w+\.userData\.skinRef = [^\n]+\n/gm,'')
     cut('  const FRAMES = { uzi:', '  if (!b.knife) batchGunMeshes(id, g);',`  if(b.knife) buildKnifeBody(g,M);
   else buildArms(id,g,M,spec,{cachedGeo,box,rbox,cyl,addReflexSight,
     addTubeSight,addScope,batchGunMeshes,mergeParts,DOT_TEX,BOLT_KNOB_X});
@@ -119,10 +132,26 @@ export function patchWeapons(path,src,replace,splice){
       "if (!this.settings.gfx.shells || ['p9','cr7'].includes(mapWeaponFromServer(msg.weapon))) return;")
     patch('    if (this.settings.gfx.shells) {\n      const carry = new THREE.Vector3(this.player.vel.x,',
       "    if (id!=='p9' && id!=='cr7' && this.settings.gfx.shells) {\n      const carry = new THREE.Vector3(this.player.vel.x,")
-    src="import {gunId,savedPair,statRows} from 'epex-extra/arsenal.mjs';\n"+src
-    patch('    d.skinMap = {};',`    [d.slot1,d.slot2]=savedPair([d.slot1,d.slot2]);
+    src="import {gunId,savedPair,renderWeaponData} from 'epex-extra/arsenal.mjs';\n"+src
+    patch('SKIN_ORDER, SKIN, SKIN_WEAPON_IDS, ','')
+    patch('cachedGeo, applySkinPalette','cachedGeo')
+    cut('    d.skinMap = {};','    d.recScale = 0.4;',`    [d.slot1,d.slot2]=savedPair([d.slot1,d.slot2]);
     d.weapon=d.weapon==='kn'?'kn':gunId(d.weapon,d.slot1);
-    d.skinMap = {};`)
+    delete d.skin;delete d.skinMap;
+`)
+    cut("    const skinWrap = $('skin-row');",'    this._skinCat = this._skinCat','')
+    cut("    bindRow(skinWrap, 'skin',","    bindRow(dotWrap, 'dot',",'')
+    cut("    document.querySelectorAll('[data-skin]')","    document.querySelectorAll('[data-skinweapon]')",'')
+    cut('  skinOf(id) {','  outfitOf() {','')
+    cut('  applySkin() {','  applyReticle() {','')
+    patch('        const skin = this.skinOf(id);\n        applySkinPalette(gun, skin);\n','')
+    patch('id, grp, gun, skin, meshes, bounds','id, grp, gun, meshes, bounds')
+    patch('      applySkinPalette(p.proxy, p.skin);\n','')
+    patch('      for (const id of Object.keys(this.gun.guns)) this.gun.setSkin(this.skinOf(id), id);\n','')
+    src=src.replace(/^ +this\.applySkin\(\);[^\n]*\n/gm,'')
+      .replace(/^ +applySkinPalette\(p\.gun,[^\n]*\n/gm,'')
+      .replaceAll('SKIN_WEAPON_IDS','WEAPON_ORDER')
+      .replaceAll('地图、武器涂装','地图').replaceAll('地图与武器涂装','地图')
     patch("w.name.replace(w.code + ' ', '')}</span>",'w.role}</span>')
     patch("w.name.replace(w.code + ' ', '')} · ${w.kind}",'w.kind} · ${w.mode}')
     patch('              ${statLine(w)}','              ${thumbnail(id)}')
@@ -165,7 +194,12 @@ export function patchWeapons(path,src,replace,splice){
     patch('renderer.toneMappingExposure = 1.15;\n    const scene = new THREE.Scene();\n    scene.add(new THREE.HemisphereLight(0xbcd2dc, 0x23282a, 2.4));',
       'renderer.toneMappingExposure = 1.28;\n    const scene = new THREE.Scene();\n    scene.add(new THREE.HemisphereLight(0xe3f4ff,0x788da2,2.75));')
     cut('      // 后坐力显示值 =','      const renderCats =','')
-    cut('    const ids = SKIN_WEAPON_IDS;', '    el.innerHTML = rows.map(', '    const rows=statRows(w,WEAPONS);\n')
+    cut('    const ids = WEAPON_ORDER;', '  _syncSkinPreviewSize() {',
+      "    renderWeaponData(w,$('weapon-summary'),el);\n  }\n\n")
+    src=src.replaceAll('menu-skins','menu-weapon-data').replaceAll('skin-','catalog-')
+      .replaceAll('skinweapon','catalogweapon').replaceAll('skincat','catalogcat')
+      .replaceAll('SkinPreview','CatalogPreview').replaceAll('SkinStats','CatalogStats')
+      .replaceAll('_skin','_catalog').replaceAll('skinCats','catalogCats').replaceAll('skinList','catalogList')
   }
   return src
 }

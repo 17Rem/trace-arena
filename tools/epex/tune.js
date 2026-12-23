@@ -4,13 +4,14 @@ import {rawLabel} from './raw.mjs'
 import {view} from './screen.js'
 import {bindSights,shortcut} from './sights.js'
 import {bindFinder} from './setting-finder.js'
+import {addEdgeHelp} from './edge-input.js'
 
 const $=id=>document.getElementById(id)
 const names={game:'常用操作',reticle:'准星',gfx:'画面',audio:'声音',keys:'键位',pad:'手柄',touch:'触控',range:'靶场'}
 const short={
   invertx:'反转水平视角',inverty:'反转垂直视角',autosprint:'自动奔跑',
   clickfullscreen:'开始游戏时全屏',infammo:'无限弹药',thirdperson:'第三人称视角',
-  'light-grenade-smoke':'精简烟雾粒子',sound:'游戏音效（M）',dmgfloat:'单次伤害飘字',
+  'light-grenade-smoke':'精简烟雾粒子',sound:'游戏音效（M）',dmgfloat:'单次伤害飘字',fireback:'受击时屏幕边缘变色',
   dmgtotal:'显示累计伤害',teamxray:'透过掩体显示队友',bots:'显示训练假人',
   enemyplate:'命中后显示敌人血条',invincible:'免疫伤害'
 }
@@ -65,6 +66,7 @@ function groupParts(){
   extra.dataset.tab='game'
   for(const id of ['clickfullscreen','invertx','inverty','uifont'])
     extra.append($('o-'+id).closest('label.tgl,.set-item'))
+  addEdgeHelp(extra)
   group.before(controls)
   group.classList.add('quick-sens')
   group.append($('o-raw').closest('.tgl'))
@@ -75,7 +77,7 @@ function groupParts(){
     if(el)el.textContent=txt
   }
   $('o-autosprint').nextElementSibling.insertAdjacentHTML('beforeend','<small id="quick-run-tip">按住前进键时自动冲刺</small>')
-  for(const [id,caption] of Object.entries({res:'渲染分辨率（%）',mastervol:'主音量（%）',shotvol:'枪声音量（%）',fov:'水平视野 FOV（16∶9）'})){
+  for(const [id,caption] of Object.entries({res:'渲染分辨率（%）',mastervol:'主音量（%）',shotvol:'自己枪声（%）',fov:'水平视野 FOV（16∶9）'})){
     $('o-'+id).closest('.set-item').querySelector('.set-lab span').textContent=caption
   }
   $('v-gfxpreset').hidden=true

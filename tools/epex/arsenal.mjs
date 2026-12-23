@@ -1,4 +1,4 @@
-// Stable IDs keep saved skins, animations, sounds and replay samples intact.
+// Stable IDs preserve loadouts, animations, sounds and replay samples intact.
 // Order doubles as the two rows in the loadout picker.
 export const arsenal = {
   vx9:  {name:'骤雨', role:'近身快射', mode:'全自动'},
@@ -45,23 +45,38 @@ export function fireMode(w){
   return w.kind+' · '+w.mode+' · '+w.rpm+' RPM'
 }
 
-// The list and the preview read the same units. A full shell and a completed
-// beam used to be compared as a single pellet vs an entire beam.
+// These values drive both client and shared weapon tables during the build.
+// The charge rifle applies its multiplier to every tick and to the finisher.
+const headScales={vx9:1.5,tr9:1.5,kx4:2,rk9:2,p9:revolverSpec.head/revolverSpec.body,
+  sg12:1,sr50:2,cr7:2,kn:1}
+export const headScale=id=>headScales[id]??1
+const fmt=n=>String(Math.round(n*100)/100)
+export function weaponNumbers(w){
+  const count=w.pellets||1,body=w.dmgBody*count,head=w.dmgHead*count
+  return {body,head,bodyDps:body*w.rpm/60,headDps:head*w.rpm/60,scale:head/body}
+}
 export function gunStats(w){
-  const beam=w.id==='cr7', count=w.pellets||1
-  if(w.knife)return [['伤害',w.dmgBody],['挥砍',w.rpm,w.rpm+' 次/分']]
+  const {body,head}=weaponNumbers(w)
+  // The spherical head and capsule are the only damaging surfaces. Lower
+  // capsule hits have the same value as torso hits. Arms are visual only.
   return [
-    ['弹量',w.mag,w.mag+(beam?' 格':' 发')],
-    [beam?'满束':'身体',w.dmgBody*count,w.pellets?count+' × '+w.dmgBody:String(w.dmgBody)],
-    ['头部',w.dmgHead*count,w.pellets?'无加成':String(w.dmgHead)],
-    beam?['蓄满',w.laserDur,w.laserDur+' 秒']:['射速',w.rpm,w.rpm+' RPM'],
-    ['换弹',w.pellets?0:w.reloadTime,w.pellets?'逐发装填':w.reloadTime+' 秒']
+    ['头部',fmt(head)],['躯干',fmt(body)],['下半身',fmt(body)],
+    [w.knife?'挥砍频率':'射速',w.rpm+(w.knife?' 次/分':' RPM')],
+    ['弹量',w.knife?'—':w.mag+(w.id==='cr7'?' 格':' 发')],
+    ['换弹',w.knife?'—':w.pellets?'逐发装填':fmt(w.reloadTime)+' 秒']
   ]
 }
-export function statRows(w,weapons){
-  const rows=gunStats(w)
-  const all=Object.values(weapons).flatMap(gunStats)
-  return rows.map(([label,value,txt])=>[
-    label,value,Math.max(1,...all.filter(r=>r[0]===label).map(r=>r[1])),txt??String(value)
-  ])
+function damageNote(w){
+  if(w.pellets)return '单发满喷 · '+w.pellets+' 颗弹丸 × '+w.dmgBody+' 伤害'
+  if(w.id==='cr7')return '完整一束 · '+w.laserTicks+' × '+w.laserDmg+' 持续伤害 + '+w.finDmg+' 收尾 · 每束 2 格'
+  if(w.knife)return '单次挥砍 · 各部位伤害相同'
+  return '单发伤害 · 躯干与下半身共用命中区'
+}
+export function renderWeaponData(w,summary,stats){
+  const n=weaponNumbers(w)
+  const metric=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>'
+  summary.innerHTML='<div class="data-name"><b>'+w.name+'</b><span>'+w.role+'</span></div>'+
+    metric('躯干 DPS',fmt(n.bodyDps))+metric('爆头 DPS',fmt(n.headDps))+metric('爆头倍率',fmt(n.scale)+'×')
+  stats.innerHTML='<div class="data-row">'+gunStats(w).map(([lab,num])=>metric(lab,num)).join('')+
+    '</div><div class="data-note">'+damageNote(w)+'</div>'
 }

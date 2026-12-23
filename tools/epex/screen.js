@@ -133,9 +133,9 @@ export function bindScreen(mobile){
     style.textContent=view.turned?(rotated??=turnStyles(original)):original
     // Replacing the rotated stylesheet resets the scroll box on Chromium.
     // Restore the selected row within its own panel, leaving the page fixed.
-    const list=document.getElementById('skin-weapon-list')
+    const list=document.getElementById('catalog-weapon-list')
     if(list?.clientHeight)requestAnimationFrame(()=>{
-      const active=list.querySelector('.skin-item.on')
+      const active=list.querySelector('.catalog-item.on')
       if(!active||!list.clientHeight)return
       list.scrollTop=active.offsetTop+(active.offsetHeight-list.clientHeight)/2
     })

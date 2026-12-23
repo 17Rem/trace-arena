@@ -228,7 +228,7 @@ def numeric_fields(p):
       for(const box of rows){
         const slider=document.getElementById(box.id.replace('n-','o-'))
         const [a,b]=slider.dataset.phys.split(',').map(Number)
-        const percent=['n-mastervol','n-shotvol','n-bellvol','n-res'].includes(box.id)?100:1
+        const percent=box.id.endsWith('vol')||box.id==='n-res'?100:1
         const start=+box.min+Math.round((+box.max-box.min)*.34/box.step)*box.step
         const test=Number(start.toFixed(4))
         box.value=String(test)
@@ -242,7 +242,7 @@ def numeric_fields(p):
       }
       return [rows.length,bad]
     }""")
-    assert n==29 and not mismatches,(n,mismatches)
+    assert n==31 and not mismatches,(n,mismatches)
     p.click('#btn-settings-close')
     print(f'All {n} numeric fields matched their sliders and game state.',flush=True)
 

@@ -1,6 +1,7 @@
 import {Studio} from './studio.js'
 import {icons} from './icons.js'
 import {bindTuning} from './tune.js'
+import {skills,skillIndex} from './bot-skill.mjs'
 
 const $=id=>document.getElementById(id)
 const pref=(k,other)=>{try{return localStorage.getItem('trace.'+k)??other}catch{return other}}
@@ -19,17 +20,28 @@ export function bindLobby(g){
   const studio=new Studio(g)
   const modes=Array.from(document.querySelectorAll('.trace-modes button'))
   const chips=Array.from(document.querySelectorAll('#sg-mode .chip'))
+  const difficulty=Array.from(document.querySelectorAll('#sg-diff .chip'))
+  const remembered=pref('difficulty','normal')
+  for(const [i,button] of difficulty.entries())button.classList.toggle('on',i===skillIndex(remembered))
   const sync=()=>{
     const mode=chips.find(b=>b.classList.contains('on')).dataset.v
     for(const button of modes)button.setAttribute('aria-pressed',String(button.dataset.mode===mode))
     const map=document.querySelector('#sg-map .on')
     const label=map?.querySelector('b')?.textContent||'随机地图'
     const bots=+$('sg-bots').value
-    $('preset-summary').textContent=[label,'人机 × '+bots,bots?$('sg-kill').value+' 杀获胜':'自由探索'].join('　·　')
+    const chosen=difficulty.find(button=>button.classList.contains('on'))
+    const skill=skills[skillIndex(chosen?.dataset.v)]
+    for(const button of difficulty)button.setAttribute('aria-pressed',String(button===chosen))
+    $('sg-skill-note').textContent=bots?skill.note:'人数为零时可自由探索地图'
+    $('preset-summary').textContent=[label,bots?skill.name+' × '+bots:'人机 × 0',bots?$('sg-kill').value+' 杀获胜':'自由探索'].join('　·　')
     studio.load(g.armory.selection(mode).guns[0])
   }
   for(const button of modes)button.onclick=()=>chips.find(b=>b.dataset.v===button.dataset.mode).click()
-  $('solo-pop').addEventListener('click',event=>{if(event.target.closest('.chip'))sync()})
+  $('solo-pop').addEventListener('click',event=>{
+    const skill=event.target.closest('#sg-diff .chip')
+    if(skill)save('difficulty',skill.dataset.v)
+    if(event.target.closest('.chip'))sync()
+  })
   $('solo-pop').addEventListener('input',sync)
   sync()
   g.lobby={sync,draw:()=>studio.draw(g)}

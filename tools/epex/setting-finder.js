@@ -6,6 +6,9 @@ const words={
   raw:'鼠标 原始输入 加速 raw',sens:'鼠标 灵敏度 守望 OW',adssens:'开镜 瞄准 倍率 ADS 灵敏度',
   fov:'视角 视野 FOV',fps:'fps 帧率 帧数 卡顿',res:'分辨率 清晰度 画质 卡顿',
   cross:'准星 十字 红点 瞄点 颜色 样式 大小',sound:'音效 音量 声音',
+  enemyvol:'敌人枪声 对手枪声 别人枪声 远处枪声 音量',shotvol:'自己枪声 开火 射击 枪声音量',
+  stepvol:'脚步 敌人脚步 跑步声 听声辨位 音量',bellvol:'叮叮 爆头音效 爆头声音',
+  fireback:'受击反馈 受击震动 震屏 抖动 屏幕边缘',
   reload:'换弹 装弹 拉栓',swap:'切枪 换枪 武器',jump:'跳跃 空格 蹬墙跳'
 }
 
@@ -31,6 +34,7 @@ export function bindFinder(g,d,names){
     clear()
     input.blur()
     g.openSettingsTab(tab)
+    if(row.id==='edge-help')row.open=true
     if(which)d.querySelector('[data-sight="'+which+'"]')?.click()
     // The tab observer scrolls to the top. Navigate after it has refreshed.
     requestAnimationFrame(()=>{
@@ -69,6 +73,7 @@ export function bindFinder(g,d,names){
       matches.push({row,tab,label,which,priority})
     }
     add(d.querySelector('#aim-row').parentElement,'开镜方式',words.aim)
+    add(d.querySelector('#edge-help'),'Edge 右键手势','浏览器 鼠标手势 光标 无法开枪 右键冲突 退出页面')
     add(d.querySelector('#sprint-row').parentElement,'奔跑方式',words.sprint)
     add(d.querySelector('#o-autosprint').closest('.tgl'),'自动奔跑',words.auto)
     add(d.querySelector('.crouch-quick'),'蹲下方式',words.crouch)

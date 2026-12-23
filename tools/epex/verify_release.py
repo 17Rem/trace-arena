@@ -10,9 +10,11 @@ from package_release import BUILD, DEST
 def sample_hashes(src, channel):
     with fresh(channel,source=src,seed=741) as p:
         p.click('#btn-settings');p.click('[data-tabbtn=audio]')
-        p.wait_for_function("Object.values(__rangeGame.audio.samples||{}).flat().length===68 && !!__rangeGame.audio._bell")
+        p.wait_for_function("Object.values(__rangeGame.audio.samples||{}).flat().length===68 && !!__rangeGame.audio._bell && !!__rangeGame.audio.footfalls")
         return p.evaluate("""async ()=>{
           const rows=Object.entries(__rangeGame.audio.samples).flatMap(([name,v])=>v.map(({buf,off},i)=>[name,i,buf,off]))
+          const kit=__rangeGame.audio
+          rows.push(['cup',0,kit._bell.buffer,0],['footfalls',0,kit.footfalls,0])
           const all={}
           for(const [cat,i,buf,off] of rows){
             const cols=[off,buf.sampleRate,buf.numberOfChannels],m=cat==='reloadMag'?Math.round((off+.465)*buf.sampleRate):buf.length
@@ -42,7 +44,8 @@ def verify(channel):
     release=sample_hashes(html,channel)
     # Both magazine clips play for at most 0.4 s after the recorded offset.
     # Compare the whole usable interval and a short margin on every channel.
-    assert len(original)==68 and original.keys()==release.keys()
+    assert len(original)==70 and original.keys()==release.keys()
+    assert original['cup-0'][1]==.19 and original['footfalls-0'][1]==.48
     for key,(signature,duration) in release.items():
         assert signature==original[key][0],key
         if key.startswith('reloadMag-'):
@@ -52,7 +55,7 @@ def verify(channel):
     with fresh(channel,source=html,seed=372) as p:
         play(p,'arena',bots=10)
         assert p.evaluate('__rangeGame.bots.length===10 && __rangeGame.player.alive')
-    print(channel,'HTML and ZIP match. 68 decoded audio windows match. Offline game entered with 10 bots.')
+    print(channel,'HTML and ZIP match. 68 MP3 + 2 PCM buffers match. Offline game entered with 10 bots.')
 
 
 if __name__=='__main__':

@@ -1,7 +1,7 @@
 {
   "name": "trace-arena",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "type": "module",
   "description": "循迹 TRACE 的离线构建工具、竞技场逻辑和测试",
   "scripts": {

@@ -1,11 +1,12 @@
 import {mapNavigation,distance} from './navigation.mjs'
 import {STOW_SECONDS} from './combat.mjs'
-import {track,newSight,precisionGun} from './duelist.mjs'
+import {track,newSight,precisionGun,inView} from './duelist.mjs'
+import {skills,tier as level} from './bot-skill.mjs'
+import {moveBot} from './footwork.mjs'
 
 const clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
 const chance=(a,b)=>a+(b-a)*Math.random()
 const unit=(x,z)=>{const m=Math.hypot(x,z)||1; return {x:x/m,z:z/m}}
-const level=g=>g._localAimMul>1?0:g._localAimMul<1?2:1
 const side=b=>b.mpLocalTeam===1?1:0
 const live=e=>e?.alive && !(e.spawnProtect>0)
 const copyXZ=p=>({x:p.x,z:p.z})
@@ -13,10 +14,14 @@ const copyXZ=p=>({x:p.x,z:p.z})
 export function resetPlan(b,time) {
   const flank=(b.index%4<2?1:-1)
   b._plan={flank,sign:flank,begin:time+chance(.18,.56),dipUntil:0,next:0,path:[],vx:0,vz:0,roam:0,stalled:0,
-    intent:'patrol',cooldown:0,sideAt:time,evade:time+chance(.6,1.3),swapAt:time,
+    intent:'patrol',sideAt:time,evade:time+chance(.56,1.64),swapAt:time,
     vitality:b.hp+b.shield,last:null,noise:null,cover:null,guard:time}
   b._stowedBot=null
+  b._mpTarget=null
+  b._targetScanAt=0
   b._heardShot=-Infinity
+  b._report=null
+  b._footstep=null
   b._switchT=b.burstLeft=b.gapT=b.shotT=0
   b.slideT=b.slideCd=0
   b.speed=b.vy=0
@@ -27,39 +32,84 @@ export function resetPlan(b,time) {
   b._lastTrigger=-Infinity
 }
 export function reportShot(g,actor) {
-  if(g.mpLocalSim) actor._heardShot=g.roundTime
+  if(!g.mpLocalSim)return
+  actor._heardShot=g.roundTime
+  // Freeze a coarse sound position at the moment of discharge.
+  actor._report={x:Math.round(actor.pos.x/2)*2,z:Math.round(actor.pos.z/2)*2,t:g.roundTime}
 }
 
-// Vision is constrained by walls, smoke, facing and spawn protection.
-// A noise is a short-lived search position, never permission to shoot.
-export function selectEnemy(g,b,eyeHeight) {
-  const t=g.roundTime,prev=b._mpTarget,q=b._plan
-  if (t<b._targetScanAt && (!prev || live(prev))) return prev
-  const skill=level(g)
-  b._targetScanAt=t+[.145,.098,.071][skill]+Math.random()*.018
-  const eye=b.pos.clone().setY(b.pos.y+eyeHeight(b.crouch))
-  let target=null, nearest=Infinity,heard=null,loud=Infinity
-  for (const e of [g.player,...g.bots]) {
-    if(e===b || !live(e) || (g.mpMode==='tdm' && side(b)===side(e))) continue
-    const dx=e.pos.x-b.pos.x,dz=e.pos.z-b.pos.z
-    const d=Math.hypot(dx,dz)
-    const recent=t-(e._heardShot??-100)
-    if(recent>=0 && recent<.42 && d<34 && d<loud) {
-      loud=d
-      heard={x:Math.round(e.pos.x/2)*2,z:Math.round(e.pos.z/2)*2,until:t+2.2}
+// Acoustic cues come from a foot plant. They do not depend on the human's
+// volume sliders and cannot reveal silent crouch movement or airborne actors.
+export function reportStep(g,actor,sprint){
+  if(!g.mpLocalSim || actor.crouch>.35 || !actor.alive || actor.slideT>0)return
+  actor._footstep={x:Math.round(actor.pos.x),z:Math.round(actor.pos.z),
+    t:g.roundTime,range:sprint?13:7.5}
+}
+
+function listen(g,b,t,s) {
+  const q=b._plan
+  if(q.last?.lookUntil>t || q.listenUntil>t)return
+  let heard=null,loud=34,foot=null,near=13
+  for(const e of [g.player,...g.bots]){
+    if(e===b || (g.mpMode==='tdm' && side(b)===side(e)))continue
+    const p=e._report,f=e._footstep
+    if(live(e) && f && f.t<=t && t-f.t<.45 && f.t>(q.heardAt??-Infinity)){
+      const dist=distance(b.pos,f)
+      if(dist>1.35 && dist<f.range && dist<near){foot=f;near=dist}
     }
-    const front=(-dx*Math.sin(b.yaw)-dz*Math.cos(b.yaw))/(d||1)
-    if (d>6 && e!==prev && front<-.20 && t>(q.hitUntil||0)) continue
-    const score=(d+3)*(e===prev?.71:1)*(e.hp<40 && e.shield<=0?.9:1)
-    if(score>=nearest || !g.localBotSees(eye,e)) continue
-    nearest=score
-    target=e
+    if(!p || p.t!==e._heardShot || p.t<=(q.heardAt??-Infinity) || t-p.t>.66)continue
+    const d=distance(b.pos,p)
+    if(d>1.35 && d<loud){heard=p;loud=d}
   }
-  if(target) {
-    q.last={...copyXZ(target.pos),until:t+[2.1,3.4,4.2][skill]}
+  heard ||= foot
+  if(!heard)return
+  q.heardAt=heard.t
+  const ready=t+s.react*(heard===foot?.94:.64)
+  q.noise={x:heard.x+chance(-.68,.68),z:heard.z+chance(-.68,.68),ready,lookUntil:ready+1.34,until:ready+(heard===foot?1.55:2.65)}
+  q.listenUntil=ready+1.33
+  q.next=Math.min(q.next,ready)
+}
+
+// Favour crosshair position, then distance. Only transfer a visible lock
+// after a burst when a genuine close-range threat crosses the lane.
+export function selectEnemy(g,b,eyeHeight) {
+  const t=g.roundTime,prev=b._mpTarget,q=b._plan,s=skills[level(g)]
+  if(!prev && t<b._targetScanAt)return null
+  const eye=b.pos.clone().setY(b.pos.y+eyeHeight(b.crouch))
+  const visible=e=>inView(b,e,e===prev) && g.localBotSees(eye,e)
+  const keep=live(prev) && visible(prev)
+  if(keep && (t<b._targetScanAt || t<q.focusUntil || b.burstLeft>0 || b.crBeaming)) {
+    q.last.x=prev.pos.x;q.last.z=prev.pos.z
+    q.last.lookUntil=t+.74;q.last.until=t+2.5
+    return prev
+  }
+  b._targetScanAt=t+s.scan+Math.random()*.015
+  if(prev && !keep && live(prev)){
+    q.lost=prev
+    q.recheck=t+chance(.12,.21)
+  }
+  const current=keep?distance(b.pos,prev.pos):Infinity
+  let target=keep?prev:null, best=Infinity
+  for(const e of [g.player,...g.bots]){
+    if(e===b || e===prev || !live(e) || (g.mpMode==='tdm' && side(b)===side(e)))continue
+    if(q.recheck>t && e!==q.lost && live(q.lost))continue
+    const d=distance(b.pos,e.pos)
+    if(keep && (d>6 || d*2.5>current))continue
+    const dot=(-(e.pos.x-b.pos.x)*Math.sin(b.yaw)-(e.pos.z-b.pos.z)*Math.cos(b.yaw))/(d||1)
+    const score=(5+Math.sqrt(d)*2.4)*(1+3.4*(1-dot))
+    if(score>=best || !visible(e))continue
+    best=score;target=e
+  }
+  if(target){
+    q.lost=null
+    if(prev!==target)q.focusUntil=t+s.focus
+    q.last={...copyXZ(target.pos),lookUntil:t+.74,until:t+2.5}
     q.noise=null
-  } else if(heard) q.noise=heard
-  if(prev!==target) q.next=0
+  }else{
+    if(prev && !live(prev))q.last=null
+    listen(g,b,t,s)
+  }
+  if(prev!==target)q.next=0
   b._mpTarget=target
   return target
 }
@@ -161,13 +211,13 @@ function duel(b,q,nav,target,d,gun,t,skill) {
   const closing=perch?0:clamp((d-ideal)/(.48*ideal),-1,1)
   if(t>=q.sideAt || q.stalled>.17 || exposed && t>q.snapAt && !marksman) {
     q.sign=-q.sign
-    const short=skill && (exposed || Math.random()<.44)
-    const span=short?chance(.29,.54):chance(.72,1.31)
+    const short=skill && Math.random()<skills[skill].short+(exposed?.27:0)
+    const span=short?chance(.29,.54):chance(.69,skill?1.24:1.65)
     q.sideAt=t+span
     q.snapAt=t+chance(.68,1.15)
     q.commit=chance(.79,1)
     q.pressure=chance(-.24,.24)
-    if(!marksman && skill && !short && Math.random()<.29)q.dipUntil=t+chance(.21,.39)
+    if(!marksman && !short && Math.random()<skills[skill].dip)q.dipUntil=t+chance(.21,.39)
     q.stalled=0
   }
   const forward=closing+(q.pressure||0)
@@ -206,12 +256,13 @@ function planMove(b,q,t,nav,g,target,d,weapons) {
       intent=d>24&&!sniper?'pressure':'strafe'
     }
   } else {
-    const memory=q.last?.until>t?q.last:q.noise?.until>t?q.noise:null
+    const memory=q.last?.until>t?q.last:q.noise?.until>t && t>=q.noise.ready?q.noise:null
     if (memory && distance(pos,memory)>1.75) {
       intent=memory===q.last?'pursue':'listen'
       goal=memory
     } else {
-      q.last=q.noise=null
+      if(q.last?.until<=t || memory===q.last)q.last=null
+      if(q.noise?.until<=t || memory===q.noise)q.noise=null
       goal=patrol(b,q,nav,t,g.mpMode==='tdm')
     }
   }
@@ -243,21 +294,12 @@ function planMove(b,q,t,nav,g,target,d,weapons) {
   }
   q.intent=intent
   q.wish={x:r.x*dir.strength,z:r.z*dir.strength}
-  q.run=(!target||d>32&&!precisionGun(b.fireWeapon)||intent==='cover') && !reloading && dir.strength>.9
+  q.run=(!target||d>43&&!precisionGun(b.fireWeapon)||intent==='cover') && !reloading && dir.strength>.9
   q.duck=dir.strength===0
-  if(t>q.evade && b.pos.y<.22 && !reloading && b.slideT<=0) {
-    const alarm=t<(q.hitUntil||0)
-    if((intent==='cover'||(alarm && target)) && nav.direct(pos,{x:pos.x+r.x*4,z:pos.z+r.z*4})) {
-      b.slideT=.51;b.slideSpeed=9.2;q.slide=r
-      q.evade=t+chance(2.4,4.5)
-    } else if(alarm && target && d<14 && skill && Math.random()<.28) {
-      q.jump=true;q.evade=t+chance(2.7,5.5)
-    } else q.evade=t+.41
-  }
-  q.next=t+[.16,.115,.085][skill]+Math.random()*.023
+  q.next=t+skills[skill].plan+Math.random()*.019
 }
 
-export function botStep(b,dt,ctx,weapons,physics,eyeHeight,scopeTime) {
+export function botStep(b,dt,ctx,weapons,eyeHeight,scopeTime) {
   const g=ctx.game, t=ctx.time, q=b._plan, pos=b.pos, nav=mapNavigation(ctx.world)
   const skill=level(g)
   if (b.hp+b.shield<q.vitality) {
@@ -270,45 +312,9 @@ export function botStep(b,dt,ctx,weapons,physics,eyeHeight,scopeTime) {
   b._switchT=Math.max(0,b._switchT-dt)
   manageGuns(b,q,t,d,target,weapons)
   if(!q.wish || q.next<=t) planMove(b,q,t,nav,g,target,d,weapons)
-  const sliding=b.slideT>0 && !!q.slide
-  const want=sliding?q.slide:q.wish
-  const deploying=b.spawnProtect>0 && t<q.begin
-  const crouching=q.duck || (t<q.dipUntil && !q.run)
-  b.action=deploying?'idle':sliding?'slide':crouching?'crouch':q.run?'sprint':'strafe'
-  b.crouchWant=crouching || sliding?1:0
-  b.crouch+=(b.crouchWant-b.crouch)*(1-Math.exp(-dt*12))
-  const floor=nav.height(pos.x,pos.z)
-  const lift=ctx.updraftAt(pos.x,pos.z,pos.y)
-  if(lift) {
-    b.vy=6.2-clamp((pos.y-lift.y)/lift.H,0,1)*5.6
-    pos.y=Math.max(pos.y,lift.y+.02)+b.vy*dt
-  } else {
-    if(q.jump && !deploying && pos.y<=floor+.02) b.vy=physics.jump
-    q.jump=false
-    b.vy=(b.vy||0)-physics.gravity*dt
-    pos.y+=b.vy*dt
-    if(pos.y<=floor){if(b.vy< -4)b.landT=.26;pos.y=floor;b.vy=0}
-  }
-  if(sliding)b.slideSpeed=Math.max(3,b.slideSpeed-dt*7.5)
-  const adsPenalty=1-b.scope*(precisionGun(b.fireWeapon)?.48:weapons[b.fireWeapon].kind==='步枪'?.22:.09)
-  const speed=deploying?0:sliding?b.slideSpeed:(crouching?physics.crouch:q.run?physics.sprint:physics.walk)*adsPenalty*(b.stimFactor||1)
-  const accel=1-Math.exp(-dt*(sliding?21:15))
-  q.vx+=(want.x*speed-q.vx)*accel;q.vz+=(want.z*speed-q.vz)*accel
-  const ox=pos.x,oz=pos.z
-  const x=ox+q.vx*dt,z=oz+q.vz*dt
-  if(nav.validStep(ox,oz,x,oz,pos.y))pos.x=x
-  else q.vx=0
-  if(nav.validStep(pos.x,oz,pos.x,z,pos.y))pos.z=z
-  else q.vz=0
-  const next=nav.height(pos.x,pos.z)
-  if (pos.y<next || (!b.vy && Math.abs(pos.y-next)<.22)) pos.y=next
-  const mx=(pos.x-ox)/dt,mz=(pos.z-oz)/dt
-  b.speed=Math.hypot(mx,mz)
-  b._floor=next
-  q.stalled=b.speed<1 && !q.duck?q.stalled+dt:0
-  if(q.stalled>.28){q.next=0;q.dest=null;q.patrol=null;b.slideT=0}
-  if(b.spawnProtect>0 && (b.speed>.001 || b.vy>0))b.spawnProtect=0
   const gun=weapons[b.fireWeapon]
-  const seen=track(b,dt,ctx,skill,target,gun,want,eyeHeight,scopeTime(gun.kind))
-  return {target:seen,dist:seen?distance(pos,seen.pos):Infinity,mx,mz,floor:next,sliding,sprint:!deploying&&(q.run||sliding)}
+  const travel=moveBot(b,dt,ctx,nav,gun,skill,target,d)
+  if(q.stepped)reportStep(g,b,travel.sprint)
+  const seen=track(b,dt,ctx,skill,target,gun,q.wish,eyeHeight,scopeTime(gun.kind))
+  return {target:seen,dist:seen?distance(pos,seen.pos):Infinity,...travel}
 }

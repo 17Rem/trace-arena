@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import {readFileSync,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {arsenal,gunId,gunIds,gunSpec,gunStats,savedPair,revolverSpec} from './arsenal.mjs'
+import {arsenal,gunId,gunIds,gunSpec,gunStats,savedPair,revolverSpec,weaponNumbers,headScale} from './arsenal.mjs'
 import {carryModel,palettes} from './weapon-profiles.js'
 import {feedback,pelletImpact,primeBell,playBell} from './impact.mjs'
 import * as THREE from 'three'
@@ -29,14 +29,19 @@ test('retired IDs migrate without clobbering a retained gun or an intentional pa
   assert.equal(gunId('__proto__'),'vx9')
 })
 
-test('stats compare whole shells and beams',()=>{
-  const pump=gunStats({id:'sg12',dmgBody:16,dmgHead:16,pellets:8,reloadTime:2.8})
-  assert.deepEqual(pump[1],['身体',128,'8 × 16'])
-  assert.equal(pump[2][2],'无加成')
-  assert.equal(pump[4][2],'逐发装填')
-  const ray=gunStats({id:'cr7',dmgBody:120,dmgHead:222,laserDur:.9})
-  assert.deepEqual(ray[1],['满束',120,'120'])
-  assert.equal(ray[3][2],'0.9 秒')
+test('the readout is computed from the same hits, including fractional head damage',()=>{
+  assert.deepEqual(gunIds.map(headScale),[1.5,1.5,2,2,80/45,1,2,2])
+  const smg=weaponNumbers({id:'tr9',dmgBody:13,dmgHead:19.5,rpm:950})
+  assert.equal(smg.head,19.5)
+  assert.equal(smg.bodyDps,13*950/60)
+  const pump=weaponNumbers({id:'sg12',dmgBody:16,dmgHead:16,pellets:8,rpm:82})
+  assert.equal(pump.body,128)
+  assert.equal(pump.head,128)
+  const ray=weaponNumbers({id:'cr7',dmgBody:120,dmgHead:240,laserDur:.9,rpm:40})
+  assert.equal(ray.bodyDps,80)
+  assert.equal(ray.headDps,160)
+  const rows=gunStats({id:'sr50',dmgBody:110,dmgHead:220,rpm:46})
+  assert.deepEqual(rows.slice(0,3),[['头部','220'],['躯干','110'],['下半身','110']])
 })
 
 test('one shared mesh for each bot gun, with the physical muzzle at the front',()=>{
@@ -97,8 +102,8 @@ test('shared geometry keeps coatings, moving groups and each viewer palette inde
   const gun=instance(), preview=instance()
   assert.equal(gun.mesh.geometry,preview.mesh.geometry)
   assert.notEqual(gun.mesh.material,preview.mesh.material)
-  preview.mesh.material.trApplyPalette(p=>p.color.setHex(0xff0000))
-  assert.deepEqual([...preview.uniforms.trColors.value.slice(0,3)],[1,0,0])
+  assert.equal(preview.mesh.material.trApplyPalette,undefined)
+  assert.deepEqual([...preview.uniforms.trColors.value.slice(0,3)],[1,1,1])
   assert.deepEqual([...gun.uniforms.trColors.value.slice(0,3)],[1,1,1])
 })
 
@@ -125,7 +130,7 @@ test('a beam can find the head later in the same burst and melee preserves aim s
   assert.equal(ticks,25)
 })
 
-test('original spoon-on-cup recording is decoded once without silence or a clipped tail',t=>{
+test('porcelain double chime is decoded once without silence or a clipped tail',t=>{
   const file=new URL('./foley/cup.wav',import.meta.url)
   if(!existsSync(file))return t.skip('Optional local audio fixture')
   const pcm=readFileSync(file).subarray(44)

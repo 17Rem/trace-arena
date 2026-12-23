@@ -9,22 +9,21 @@ import {palettes} from './weapon-profiles.js'
 
 function paint(id,M) {
   const [shell,guard,trim,pilot]=palettes[id]
-  function set(m,color,ref,roughness,metalness) {
+  function set(m,color,roughness,metalness) {
     m.color.setHex(color)
-    m.userData.skinRef=ref
     m.roughness=roughness
     m.metalness=metalness
     m.bumpScale*=.38
     return m
   }
   const plate=M.body.clone(),trimMat=M.metal.clone()
-  set(M.body,shell,0x636873,.49,.32)
-  set(M.dark,0x242d39,0x111620,.61,.2)
-  set(M.metal,0x84929e,0xa8aeb1,.43,.5)
-  set(M.gripMat,0x161c25,0x101010,.87,.04)
-  set(plate,guard,0xd8dee8,.42,.21)
-  set(trimMat,trim,0x989898,.37,.4)
-  set(M.accMat,pilot,0xeffbff,.38,.21)
+  set(M.body,shell,.49,.32)
+  set(M.dark,0x242d39,.61,.2)
+  set(M.metal,0x84929e,.43,.5)
+  set(M.gripMat,0x161c25,.87,.04)
+  set(plate,guard,.42,.21)
+  set(trimMat,trim,.37,.4)
+  set(M.accMat,pilot,.38,.21)
   M.accMat.emissive.setHex(pilot)
   M.accMat.emissiveIntensity=.67
   M.opticMat.color.setHex(0x202735)
@@ -46,7 +45,7 @@ function studio(id,g,M,api) {
         api.box(w*u,h*u,d*u,m),x,y,z)
     }
     // Extruded, bevelled side profiles replace stacks of rectangular slabs.
-    // A shared mesh cache is also used for world drops and the skin viewer.
+    // A shared mesh cache is also used for world drops and the data viewer.
     function form(m,w,zy,x=0,y=0,z=0,edge=1.4) {
       const key='tr:'+w+':'+edge+':'+zy.join(',')
       const geo=api.cachedGeo(key,()=>{

@@ -28,7 +28,7 @@ export function tuneFrames(path,source,replace,splice){
       "    e.fire.classList.toggle('off',!arena&&!s.fireback);\n"+
       "    if(arena)return;\n"+
       "    write(e.mode,MODES[s.mode]?.name||'');write(e.diff,'人机 · 同玩家');\n"+
-      "    write(e.fire,s.fireback?'受击反馈 开':'受击反馈 关');\n"+
+      "    write(e.fire,s.fireback?'受击边缘提示 开':'受击边缘提示 关');\n"+
       "  }\n\n")
     // A fresh damage float starts its CSS animation on insertion. Alternate
     // equivalent keyframes for reused nodes, no synchronous layout per hit.
