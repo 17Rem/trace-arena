@@ -1,6 +1,7 @@
-"""Capture headshot chains through the game's Web Audio graph at real firing intervals."""
+"""Compare head and body hits through the same real Web Audio graph at full cadence."""
 import argparse
 import base64
+from array import array
 import json
 from pathlib import Path
 import wave
@@ -8,7 +9,7 @@ import wave
 from lab import STANDALONE, ROOT, fresh
 
 
-RENDER="""async shots=>{
+RENDER="""async ({shots,head})=>{
   const k=__rangeGame.audio
   const rate=48000,ctx=new OfflineAudioContext(1,rate*5,rate)
   const gate=ctx.resume.bind(ctx)
@@ -18,11 +19,20 @@ RENDER="""async shots=>{
   master.gain.value=k.master.gain.value
   master.connect(comp);comp.connect(ctx.destination)
   const kit=Object.assign(Object.create(Object.getPrototypeOf(k)),k,
-    {ctx,master,_bell:{buffer:k._bell.buffer,last:-Infinity,count:0}})
+    {ctx,master})
+  // Hold ordinary sample selection and pitch constant for the paired renders.
+  const random=Math.random
+  Math.random=()=>.5
+  const seen=[],pick=kit._pick.bind(kit)
+  kit._pick=key=>{
+    if(['hitFlesh','hitShield','break','head'].includes(key))seen.push(key)
+    return pick(key)
+  }
   const hits=[],events=[]
   function fire(t,weapon,number,rpm,end=false){
     for(let i=0;i<number;i++){
-      events.push({t:t+i*60/rpm,weapon,finish:end && i===number-1})
+      events.push({t:t+i*60/rpm,weapon,finish:end && i===number-1,
+        shield:i<Math.floor(number/2),broke:i===Math.floor(number/2)-1})
     }
   }
   fire(.16,'p9',1,168)
@@ -30,16 +40,20 @@ RENDER="""async shots=>{
   fire(1.85,'kx4',10,900,true)
   fire(3.08,'rk9',3,620)
   fire(3.74,'tr9',8,950,true)
-  const gates=events.map(({t,weapon,finish})=>ctx.suspend(t).then(()=>{
+  const gates=events.map(({t,weapon,finish,shield,broke})=>ctx.suspend(t).then(()=>{
     if(shots)kit.shot(weapon,kit.localVolume)
-    kit.hit(true,false,false,1,finish)
+    kit.hit(head,shield,broke)
+    if(broke)kit.shieldBreak(true)
     if(shots && finish)kit.kill(weapon)
     if(Math.abs(ctx.currentTime-t)>128/rate+1e-6)throw Error('Scheduling failed')
-    hits.push({t:kit._bell.last,count:kit._bell.count})
+    hits.push({t:ctx.currentTime,surface:seen.at(-1)})
     return gate()
   }))
-  const buf=await ctx.startRendering()
-  await Promise.all(gates)
+  let buf
+  try{
+    buf=await ctx.startRendering()
+    await Promise.all(gates)
+  }finally{Math.random=random}
   const data=buf.getChannelData(0),pcm=new Int16Array(data.length)
   let peak=0
   for(let i=0;i<data.length;i++){
@@ -52,16 +66,27 @@ RENDER="""async shots=>{
     for(let j=0;j<n;j++)e+=data[i+j]**2
     return Math.sqrt(e/n)
   }
-  const rows=hits.map(({t,count})=>({t,count,level:rms(t,.03),tail:rms(t+.040,.016)}))
+  const rows=hits.map(({t,surface})=>({t,surface,level:rms(t,.035)}))
   let binary=''
   const arr=new Uint8Array(pcm.buffer)
   for(let i=0;i<arr.length;i+=8192)binary+=String.fromCharCode(...arr.subarray(i,i+8192))
-  return {rows,peak,wav:btoa(binary)}
+  return {rows,peak,seen,wav:btoa(binary)}
 }"""
 
 
 def record(p,dest,shots):
-    result=p.evaluate(RENDER,shots)
+    result=p.evaluate(RENDER,{'shots':shots,'head':True})
+    body=p.evaluate(RENDER,{'shots':shots,'head':False})
+    assert result['seen']==body['seen']
+    # Web Audio can add sources in a different order, even between two renders
+    # of the same input. Allow one PCM16 rounding step on <0.1% of samples.
+    a,b=(array('h',base64.b64decode(r['wav'])) for r in (result,body))
+    assert len(a)==len(b)==5*48000
+    diff=[abs(x-y) for x,y in zip(a,b) if x!=y]
+    result['maxDelta']=max(diff,default=0)
+    result['unequalSamples']=len(diff)
+    print('Head/body PCM16 delta',result['maxDelta'],'at',len(diff),'of',len(a),'samples',flush=True)
+    assert result['maxDelta']<=1 and len(diff)<len(a)/1000
     with wave.open(str(dest.with_suffix('.wav')),'wb') as f:
         f.setnchannels(1)
         f.setsampwidth(2)
@@ -70,7 +95,7 @@ def record(p,dest,shots):
     dest.with_suffix('.json').write_text(json.dumps(result,indent=2),'utf8')
     rows=result['rows']
     print('With gunfire' if shots else 'Impacts',len(rows),'peak',round(result['peak'],4),
-          'fast SMG',[(round(r['level'],3),round(r['tail'],3)) for r in rows[1:7]])
+          'fast SMG',[round(r['level'],3) for r in rows[1:7]])
     return result
 
 
@@ -80,18 +105,18 @@ def verify(source,channel):
     with fresh(channel,source=source,seed=382) as p:
         p.click('#btn-settings')
         p.click('[data-tabbtn=audio]')
-        p.wait_for_function('Object.values(__rangeGame.audio.samples||{}).flat().length===68 && !!__rangeGame.audio._bell')
+        p.wait_for_function('Object.values(__rangeGame.audio.samples||{}).flat().length===68 && !!__rangeGame.audio.footfalls')
         for shots in [False,True]:
             res=record(p,folder/('fire' if shots else 'impacts'),shots)
             rows=res['rows']
             assert .05<res['peak']<.99
-            assert [r['count'] for r in rows]==[i for n in (1,6,10,3,8) for i in range(n)]
-            assert all(r['level']>.004 for r in rows)
-            if not shots:
-                # Leave a valley in front of the next hit, even at 1020 RPM.
-                chain=[a for a,b in zip(rows,rows[1:]) if b['t']-a['t']<.10]
-                assert len(chain)==23 and all(r['tail']<.37*r['level'] for r in chain),rows
-                assert rows[1]['level']>rows[2]['level'] and rows[3]['level']>rows[2]['level']
+            expected=[]
+            for n in (1,6,10,3,8):
+                if n>1:
+                    expected+=['hitShield']*(n//2-1)+['break']
+                expected+=['hitFlesh']*(n-n//2)
+            assert len(rows)==28 and res['seen']==expected==[row['surface'] for row in rows]
+            assert all(r['level']>.001 for r in rows),rows
 
 
 if __name__=='__main__':

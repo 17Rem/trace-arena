@@ -25,7 +25,7 @@ MIX="""async ()=>{
  comp.threshold.value=-18;comp.ratio.value=6
  master.connect(comp);comp.connect(ctx.destination)
  const kit=Object.assign(Object.create(Object.getPrototypeOf(k)),k,{
-   ctx,master,_bell:{buffer:k._bell.buffer,last:-Infinity,count:0},_enemyShotAt:new Map()
+   ctx,master,_enemyShotAt:new Map()
  })
  const camera=g.camera.clone()
  camera.position.set(0,0,0);camera.rotation.set(0,0,0)
@@ -47,7 +47,7 @@ MIX="""async ()=>{
      for(let i=1;i<=10;i++)kit.enemyShot(point((i%2?1:-1)*(5+2*i)),'vx9',String(100+i))
    }
    if(type==='muted'){
-     kit.localVolume=kit.enemyVolume=kit.stepVolume=kit.bellVolume=0
+     kit.localVolume=kit.enemyVolume=kit.stepVolume=0
      kit.shot('vx9',kit.localVolume)
      kit.enemyShot(point(5),'p9','mute')
      kit.enemyStep(point(5),true,camera)
@@ -115,7 +115,7 @@ WAKE="""async ()=>{
 def verify(p,folder):
     p.click('#btn-settings')
     p.click('[data-tabbtn=audio]')
-    p.wait_for_function('Object.values(__rangeGame.audio.samples||{}).flat().length===68 && !!__rangeGame.audio._bell')
+    p.wait_for_function('Object.values(__rangeGame.audio.samples||{}).flat().length===68 && !!__rangeGame.audio.footfalls')
     wake=p.evaluate(WAKE)
     print('Real-time first shot',wake,flush=True)
     assert wake['state']=='running' and wake['before']<1e-5 and wake['top']>.005,wake

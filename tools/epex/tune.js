@@ -120,24 +120,12 @@ export function bindTuning(g){
   $('o-reset').innerHTML=icon('restart')+'恢复默认'
   for(const b of tabs.children)b.innerHTML=icon(b.dataset.tabbtn==='reticle'?'cross':b.dataset.tabbtn)+names[b.dataset.tabbtn]
   groupParts()
-  const audition=$('impact-preview')
-  let timer
-  function stopPreview(){
-    clearTimeout(timer)
-  }
-  audition.onclick=e=>{
-    const btn=e.target.closest('[data-listen]')
-    if(!btn)return
-    stopPreview()
+  $('impact-preview').onclick=e=>{
+    const type=e.target.closest('[data-listen]')?.dataset.listen
+    if(!type)return
     g.audio.init()
-    // Listen at the fastest SMG cadence using the combat hit path.
-    let left=btn.dataset.listen==='burst'?6:1
-    const sample=()=>{
-      if(d.dataset.tab!=='audio'||d.classList.contains('hidden'))return
-      g.audio.hit(btn.dataset.listen!=='body',false,false)
-      if(--left)timer=setTimeout(sample,60000/1020)
-    }
-    sample()
+    if(type==='break')g.audio.shieldBreak(true)
+    else g.audio.hit(false,type==='shield',false)
   }
   const raw=$('o-raw')
   const rawInfo=()=>{
@@ -227,7 +215,6 @@ export function bindTuning(g){
   refresh()
   const changeTab=()=>{
     const open=!d.classList.contains('hidden')
-    if(!open||d.dataset.tab!=='audio')stopPreview()
     for(const id of ['menu','pause'])$(id).inert=open
     finder.clear()
     if(!open)return

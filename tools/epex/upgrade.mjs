@@ -230,7 +230,7 @@ export function upgradePage(html, replace, splice,bootstrap=false) {
     ['dotsize',.5,2,.01],['dotalpha',.15,1,.01],['uifont',.8,1.6,.01],
     ['padsens',.2,30,.01],['padadssens',.4,7.2,.01],['gyrosens',.1,3,.01],
     ['touchsize',.6,1.3,.01],['touchalpha',.2,1,.01],
-    ['res',.5,1,.01],['mastervol',0,1,.01],['shotvol',0,1.6,.01],['bellvol',0,1.5,.01],
+    ['res',.5,1,.01],['mastervol',0,1,.01],['shotvol',0,1.6,.01],
     ['enemyvol',0,1.5,.01],['stepvol',0,1.5,.01]
   ]) {
     for (const prefix of ['n','o']) {

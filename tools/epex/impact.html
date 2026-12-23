@@ -8,14 +8,9 @@
           <input id="o-stepvol" type="range" aria-label="脚步声" min="0" max="1.5" step="0.01" />
           <input id="n-stepvol" class="set-num" type="number" aria-label="脚步声音量百分比" min="0" max="150" step="1" />
         </div>
-        <div class="set-item">
-          <div class="set-lab"><span>爆头叮声（%）</span><output id="v-bellvol">100%</output></div>
-          <input id="o-bellvol" type="range" aria-label="爆头叮声" min="0" max="1.5" step="0.01" />
-          <input id="n-bellvol" class="set-num" type="number" aria-label="爆头叮声音量百分比" min="0" max="150" step="1" />
-        </div>
         <div id="impact-preview" role="group" aria-label="命中音效试听">
           <span>命中试听</span>
-          <button type="button" class="ghost" data-listen="body"><i aria-hidden="true"></i>普通命中</button>
-          <button type="button" class="ghost" data-listen="head"><i aria-hidden="true"></i>爆头</button>
-          <button type="button" class="ghost" data-listen="burst" title="按骤雨射速连续命中头部 6 次"><i aria-hidden="true"></i>连续爆头</button>
+          <button type="button" class="ghost" data-listen="shield"><i aria-hidden="true"></i>打甲</button>
+          <button type="button" class="ghost" data-listen="body"><i aria-hidden="true"></i>打肉</button>
+          <button type="button" class="ghost" data-listen="break"><i aria-hidden="true"></i>破甲</button>
         </div>

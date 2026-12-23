@@ -86,7 +86,7 @@ def fire(p):
 
 def verify(p):
     p.wait_for_function('Object.values(__rangeGame.audio.samples || {}).flat().length===68')
-    assert current(p)['samples']==68 and p.evaluate('__rangeGame.audio._bell.buffer.length===4560 && __rangeGame.audio.footfalls.length===11520')
+    assert current(p)['samples']==68 and p.evaluate('!__rangeGame.audio._bell && __rangeGame.audio.footfalls.length===11520')
     assert p.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--amber').trim()") == '#f2a24a'
     for key in ('#menu-play','#menu-create','#menu-rooms'):
         assert not p.is_visible(key)
@@ -240,8 +240,8 @@ with TemporaryDirectory(prefix='EPEX-') as folder, sync_playwright() as driver:
     keep=[c for c in clips if not c.stem.startswith('head_')]
     assert len(clips)==74 and len(keep)==68
     assert all((b64encode(c.read_bytes()) in bundle)==(c in keep) for c in clips)
-    for name in ['cup.wav','steps.wav']:
-        assert b64encode((root/'tools/epex/foley'/name).read_bytes()[44:]) in bundle
+    assert b64encode((root/'tools/epex/foley/steps.wav').read_bytes()[44:]) in bundle
+    assert b'_bell' not in bundle and b'o-bellvol' not in bundle
     if opts.release:
         from package_release import DEST, release_bytes
         source=DEST/'TRACE.html'

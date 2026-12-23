@@ -25,8 +25,8 @@ if(!existsSync(join(source,'range/game/main.js'))){
   console.error('缺少本地构建输入 public/epex。请使用你获准使用的原包，或运行 npm --prefix tools/epex test 单独检查扩展逻辑。')
   process.exit(1)
 }
-for(const file of ['cup','steps'])if(!existsSync(join(here,'foley/'+file+'.wav')))
-  throw Error('缺少 '+file+'.wav，生成步骤见 tools/epex/foley/README.md')
+if(!existsSync(join(here,'foley/steps.wav')))
+  throw Error('缺少 steps.wav，生成步骤见 tools/epex/foley/README.md')
 if(!bootstrap){
   const images=[...rotation.map(id=>id+'.jpg'),...gunIds.map(id=>'guns/'+id+'.png')]
   const missing=images.filter(file=>!existsSync(join(here,'previews',file)))
@@ -157,7 +157,7 @@ const result = await build({
   root, configFile:false, publicDir:false,
   resolve:{alias:{three:join(source,'vendor/three.module.js'),'epex-local':join(here,'offline.js'),'epex-extra':here}},
   define:{__EPEX_AUDIO__:JSON.stringify(samples),__GUN_PICTURES__:JSON.stringify(gunPictures),
-    __EPEX_CUP_PCM__:pcm('cup.wav',4560),__TRACE_STEP_PCM__:pcm('steps.wav',11520)},
+    __TRACE_STEP_PCM__:pcm('steps.wav',11520)},
   plugins:[{
     name:'epex-local', enforce:'pre',
     transform(code,id) {
@@ -276,4 +276,4 @@ if (/交流群|author-(avatar|home|group|card)|bilibili\.com|B\s*站\s*(?:UID|�
 if (html.includes('</script>') && html.match(/<\/script>/gi).length!==1) throw Error('Unexpected script count')
 const dest = join(root,'EPEX单机版.html')
 writeFileSync(dest,html)
-console.log(dest, (Buffer.byteLength(html)/1024/1024).toFixed(2)+' MiB', Object.keys(samples).length+' MP3 + 2 PCM')
+console.log(dest, (Buffer.byteLength(html)/1024/1024).toFixed(2)+' MiB', Object.keys(samples).length+' MP3 + 1 PCM')

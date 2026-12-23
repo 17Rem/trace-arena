@@ -58,8 +58,9 @@
 #impact-preview{display:flex;gap:.65em;align-items:center;padding:.72em 0 1em;border-block:var(--rule)}
 #impact-preview span{margin-right:auto}
 #settings #impact-preview button{display:flex;align-items:center;gap:.55em;padding:.52em 1em}
-#impact-preview i{width:1em;height:1em;display:block;transform:rotate(45deg);position:relative;--tone:rgba(255,49,68,.82)}
+#impact-preview i{width:1em;height:1em;display:block;transform:rotate(45deg);position:relative;--tone:#88cbff}
 #impact-preview [data-listen=body] i{--tone:white}
+#impact-preview [data-listen=break] i{--tone:#ffc66b}
 #impact-preview i::before,#impact-preview i::after{
   content:'';position:absolute;inset:0 calc(50% - 1px);
   background:linear-gradient(var(--tone) 38%,transparent 38% 62%,var(--tone) 62%);

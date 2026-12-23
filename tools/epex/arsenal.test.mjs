@@ -3,7 +3,7 @@ import {readFileSync,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {arsenal,gunId,gunIds,gunSpec,gunStats,savedPair,revolverSpec,weaponNumbers,headScale} from './arsenal.mjs'
 import {carryModel,palettes} from './weapon-profiles.js'
-import {feedback,pelletImpact,primeBell,playBell} from './impact.mjs'
+import {feedback,pelletImpact,decode24} from './impact.mjs'
 import * as THREE from 'three'
 import {groupSurfaces} from './weapon-surfaces.js'
 
@@ -114,7 +114,7 @@ test('pellets combine head, shield and kill feedback once regardless of impact o
   for(let i=0;i<8;i++)pelletImpact(batch,i===5,{hadShield:i<3,broke:i===2,killed:i===7})
   feedback(g,batch.head,batch)
   assert.deepEqual(hits,[[true,true]])
-  assert.deepEqual(sounds,[[true,true,true,1,true]])
+  assert.deepEqual(sounds,[[true,true,true]])
   assert.deepEqual(g.stats,{hits:1,heads:1})
 })
 
@@ -130,74 +130,42 @@ test('a beam can find the head later in the same burst and melee preserves aim s
   assert.equal(ticks,25)
 })
 
-test('two independent ceramic contacts decode once with silent boundaries',t=>{
-  const file=new URL('./foley/cup.wav',import.meta.url)
-  if(!existsSync(file))return t.skip('Optional local audio fixture')
-  const pcm=readFileSync(file).subarray(44)
-  const kit={ctx:{createBuffer(ch,n,rate){
-    assert.deepEqual([ch,n,rate],[1,4560,24000])
-    const samples=new Float32Array(n)
-    return {getChannelData:()=>samples}
-  }}}
-  primeBell(kit,pcm.toString('base64'))
-  const samples=kit._bell.buffer.getChannelData(0)
-  assert.ok(samples.every((x,i)=>x===pcm.readInt16LE(i*2)/32768))
-  for(const segment of [samples.slice(0,3024),samples.slice(3024)]){
-    assert.ok(segment[0]===0 && segment.at(-1)===0)
-    assert.ok(segment.slice(0,120).some(x=>Math.abs(x)>.25))
-    assert.ok(segment.some(x=>Math.abs(x)>.99))
-    assert.ok(segment.slice(-72).every(x=>Math.abs(x)<.03))
+test('hits always feed the same shield and break flags into the game mixer',()=>{
+  for(const [hadShield,broke] of [[true,false],[true,true],[false,false]]){
+    const audio=[],hud=[],stats={hits:0,heads:0}
+    const g={settings:{hitmarker:true},stats,
+      hud:{hit:(...args)=>hud.push(args)},audio:{hit:(...args)=>audio.push(args)}}
+    for(const head of [false,true])feedback(g,head,{hadShield,broke,killed:true})
+    assert.deepEqual(audio,[[false,hadShield,broke],[true,hadShield,broke]])
+    assert.deepEqual(hud,[[false,true],[true,true]])
+    assert.deepEqual(stats,{hits:2,heads:1})
   }
 })
 
-function impactKit(){
-  const played=[],stops=[],surfaces=[]
-  const ctx={currentTime:1,
-    createBufferSource:()=>({
-      playbackRate:{},connect(){},
-      start(t,offset,duration){played.push({rate:this.playbackRate.value,t,offset,duration})},
-      stop(t){stops.push(t)}
-    }),
-    createGain:()=>({gain:{setTargetAtTime(){}},connect(){}})}
-  const kit={ctx,master:{},enabled:true,bellVolume:1,_bell:{last:-Infinity,count:0,buffer:{}},
-    _pick:key=>key,_play:sample=>surfaces.push(sample)}
-  return {kit,ctx,played,stops,surfaces}
-}
-
-test('audio catch-up cannot stack bells and a muted cue allocates nothing',()=>{
-  const {kit,ctx,played,stops}=impactKit()
-  playBell(kit)
-  ctx.currentTime+=.003;playBell(kit)
-  ctx.currentTime+=.055;playBell(kit,false,true)
-  assert.equal(played.length,2)
-  assert.ok(played[1].rate>played[0].rate)
-  assert.equal(played[1].offset,0)
-  assert.equal(stops.length,1)
-  kit.bellVolume=0;ctx.currentTime+=1;playBell(kit)
-  kit.enabled=false;kit.bellVolume=1;playBell(kit)
-  assert.equal(played.length,2)
+test('sample decoding preserves signed PCM16 boundaries',()=>{
+  const ctx={createBuffer(ch,n,rate){
+    assert.deepEqual([ch,n,rate],[1,5,24000])
+    const data=new Float32Array(n)
+    return {getChannelData:()=>data}
+  }}
+  const pcm=Buffer.from([0,128,255,255,0,0,1,0,255,127])
+  const samples=decode24(ctx,pcm.toString('base64')).getChannelData(0)
+  assert.deepEqual([...samples],[-1,-1/32768,0,1/32768,32767/32768])
 })
 
-test('one contact per bullet, a lighter rim between accents, full sound after a pause',()=>{
-  for(const rpm of [1020,950,900,620]){
-    const {kit,ctx,played,stops,surfaces}=impactKit()
-    for(let i=0;i<8;i++){
-      playBell(kit,false,false,1,i<3)
-      ctx.currentTime+=60/rpm
-    }
-    assert.equal(played.length,8)
-    assert.deepEqual(surfaces,Array(3).fill('hitShield').concat(Array(5).fill('hitFlesh')))
-    for(const [i,voice] of played.entries()){
-      assert.equal(voice.offset,i%2 ? .126 : 0)
-      assert.equal(voice.duration,i%2 ? .064 : .126)
-      assert.ok(Math.abs(voice.t-1-i*60/rpm-.007)<1e-9)
-    }
-    assert.ok(stops.length>=4)
-    ctx.currentTime+=.3;playBell(kit)
-    assert.equal(played.at(-1).offset,0)
-    assert.equal(kit._bell.count,0)
-    ctx.currentTime+=60/rpm;playBell(kit,true)
-    assert.equal(played.at(-1).offset,0)
-    assert.equal(surfaces.length,9)
+test('the only extra audio buffer contains two independent footsteps',t=>{
+  const file=new URL('./foley/steps.wav',import.meta.url)
+  if(!existsSync(file))return t.skip('Optional local audio fixture')
+  const pcm=readFileSync(file).subarray(44)
+  const ctx={createBuffer(ch,n,rate){
+    assert.deepEqual([ch,n,rate],[1,11520,24000])
+    const samples=new Float32Array(n)
+    return {getChannelData:()=>samples}
+  }}
+  const samples=decode24(ctx,pcm.toString('base64')).getChannelData(0)
+  assert.ok(samples.every((x,i)=>x===pcm.readInt16LE(i*2)/32768))
+  for(const part of [samples.slice(0,5760),samples.slice(5760)]){
+    assert.ok(part[0]===0 && Math.abs(part.at(-1))<.01)
+    assert.ok(part.some(x=>Math.abs(x)>.8))
   }
 })

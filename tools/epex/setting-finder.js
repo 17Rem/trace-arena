@@ -7,7 +7,7 @@ const words={
   fov:'视角 视野 FOV',fps:'fps 帧率 帧数 卡顿',res:'分辨率 清晰度 画质 卡顿',
   cross:'准星 十字 红点 瞄点 颜色 样式 大小',sound:'音效 音量 声音',
   enemyvol:'敌人枪声 对手枪声 别人枪声 远处枪声 音量',shotvol:'自己枪声 开火 射击 枪声音量',
-  stepvol:'脚步 敌人脚步 跑步声 听声辨位 音量',bellvol:'叮叮 爆头音效 爆头声音',
+  stepvol:'脚步 敌人脚步 跑步声 听声辨位 音量',
   fireback:'受击反馈 受击震动 震屏 抖动 屏幕边缘',
   reload:'换弹 装弹 拉栓',swap:'切枪 换枪 武器',jump:'跳跃 空格 蹬墙跳'
 }
@@ -82,7 +82,7 @@ export function bindFinder(g,d,names){
     add(d.querySelector('#sight-link'),'开镜准星',words.cross+' 开镜 瞄准 ads 瞄具 分开 独立','ads')
     add(d.querySelector('.sight-colors'),'腰射准星颜色','准星配色 自定义颜色','hip')
     add(d.querySelector('.sight-shapes'),'腰射准星样式','准星形状','hip')
-    add(d.querySelector('#impact-preview'),'试听命中音效','爆头 命中 提示音 '+words.sound)
+    add(d.querySelector('#impact-preview'),'试听命中音效','打甲 打肉 破甲 护盾 命中 提示音 '+words.sound)
     for(const row of d.querySelectorAll('.set-group :is(.set-item,.tgl,.sight-value)')){
       if(row.closest('.quick-controls') || (row.matches('.tgl')&&row.closest('.set-item'))) continue
       const key=row.querySelector('[data-keyname]')?.dataset.keyname

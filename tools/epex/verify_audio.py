@@ -16,17 +16,14 @@ RENDER_AUDIO = """async withShots => {
   master.gain.value=kit.master.gain.value
   master.connect(comp);comp.connect(ctx.destination)
   const dummy=Object.assign(Object.create(Object.getPrototypeOf(kit)),kit,
-    {ctx,master,_bell:{buffer:kit._bell.buffer,last:-Infinity,count:0}})
+    {ctx,master})
   const events=[[.16,'body'],[.89,'head'],[1.54,'head'],[1.625,'head'],[1.71,'head'],[1.795,'head'],
              [2.57,'shield'],[3.28,'break'],[3.95,'kill']]
-  let notes=0
   const periods=events.map(([time,kind])=>ctx.suspend(time).then(()=>{
-    const last=dummy._bell.last
-    if(kind==='break')dummy.shieldBreak(true,true)
+    if(kind==='break')dummy.shieldBreak(true)
     if(withShots || kind==='kill')dummy.shot(time>1.5&&time<2.0?'vx9':'p9')
     if(kind==='kill')dummy.kill('p9')
-    dummy.hit(kind!=='body',kind==='shield'||kind==='break',kind==='break',1,kind==='kill')
-    if(dummy._bell.last>last)notes++
+    dummy.hit(kind!=='body',kind==='shield'||kind==='break',kind==='break')
     if(Math.abs(ctx.currentTime-time)>128/rate+1e-6)throw Error('Offline audio advanced during scheduling')
     return advance()
   }))
@@ -52,7 +49,7 @@ RENDER_AUDIO = """async withShots => {
   const bytes=new Uint8Array(pcm.buffer)
   let binary=''
   for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
-  return {rate,notes,peak,results,base64:btoa(binary),gain:master.gain.value}
+  return {rate,peak,results,base64:btoa(binary),gain:master.gain.value}
 }"""
 
 def record(p,out,shots):
@@ -64,35 +61,31 @@ def record(p,out,shots):
         w.setframerate(sound['rate'])
         w.writeframes(data)
     (out/('mix.json' if shots else 'audio.json')).write_text(json.dumps(sound,indent=2),'utf8')
-    assert sound['notes']==8 and .05<sound['peak']<1 and all(.0005<row['rms']<.8 for row in sound['results']),sound
-    print('Audio',sound['notes'],'notes, peak',round(sound['peak'],4),'RMS',[round(r['rms'],4) for r in sound['results']])
+    assert len(sound['results'])==9 and .05<sound['peak']<1 and all(.0005<row['rms']<.8 for row in sound['results']),sound
+    print('Audio',len(sound['results']),'events, peak',round(sound['peak'],4),'RMS',[round(r['rms'],4) for r in sound['results']])
 
 def verify(p,out):
     p.click('#btn-settings')
     p.click('[data-tabbtn=audio]')
-    p.wait_for_function('__rangeGame.audio.samples?.hitFlesh?.length>0 && !!__rangeGame.audio._bell')
+    p.wait_for_function('Object.values(__rangeGame.audio.samples||{}).flat().length===68')
     p.wait_for_timeout(160)
     snapshot(p,out,'audio')
+    assert not p.locator('#o-bellvol,#n-bellvol,[data-listen=head],[data-listen=burst]').count()
+    assert p.locator('#impact-preview button').all_text_contents()==['打甲','打肉','破甲']
     assert p.evaluate("""()=>{
-      const s=__rangeGame.audio,b=s._bell.buffer
-      const used=[],mute=Object.assign(Object.create(Object.getPrototypeOf(s)),s,{
-        bellVolume:0,_pick:k=>{used.push(k);return {}},_play(){},_tone(){}
-      })
-      mute.hit(true);mute.hit(true,true)
-      return b.length===4560 && b.sampleRate===24000 && !s.samples.head && used.join()==='hitFlesh,hitShield'
+      const s=__rangeGame.audio
+      return !s.samples.head && !s._bell && !('bellVolume' in s) && !!s.footfalls
     }""")
     record(p,out,False)
     record(p,out,True)
-    p.click('[data-listen=burst]')
-    p.wait_for_function('__rangeGame.audio._bell.count===5')
-    for val in [0,150,63]:
-        p.fill('#n-bellvol',str(val))
-        p.locator('#n-bellvol').press('Enter')
-        assert p.evaluate('[__rangeGame.audio.bellVolume,__rangeGame.settings.audio.bellVol,+document.getElementById("o-bellvol").value]')==[val*.01]*3
-        if not val:
-            before=p.evaluate('__rangeGame.audio._bell.last')
-            p.click('[data-listen=head]')
-            assert p.evaluate('__rangeGame.audio._bell.last')==before
+    p.evaluate("""()=>{
+      const s=__rangeGame.audio,pick=s._pick.bind(s)
+      window.listened=[]
+      s._pick=name=>{listened.push(name);return pick(name)}
+    }""")
+    for kind in ('shield','body','break'):
+        p.click('[data-listen='+kind+']')
+    assert p.evaluate("listened.filter(k=>['hitShield','hitFlesh','break','head'].includes(k))")==['hitShield','hitFlesh','break']
     levels={'shot':78,'enemy':65,'step':113}
     for name,value in levels.items():
         for amount in (0,value):
@@ -103,11 +96,17 @@ def verify(p,out):
               return [g.audio[key==='shot'?'localVolume':key+'Volume'],g.settings.audio[key+'Vol'],
                 +document.getElementById('o-'+key+'vol').value]}""",name)
             assert all(abs(v-expected)<1e-6 for v in values),(name,amount,values)
+    # Simulate an upgrade with the former slider set to maximum.
+    p.evaluate("""()=>{
+      const key='epex.offline.settings.v2',s=JSON.parse(localStorage.getItem(key))
+      s.audio.bellVol=1.5
+      localStorage.setItem(key,JSON.stringify(s))
+    }""")
     p.reload()
     ready(p)
-    assert p.evaluate('[__rangeGame.audio.bellVolume,__rangeGame.settings.audio.bellVol]')==[.63,.63]
-    read='[__rangeGame.audio.localVolume,__rangeGame.audio.enemyVolume,__rangeGame.audio.stepVolume,__rangeGame.audio.bellVolume]'
-    assert p.evaluate(read)==[.78,.65,1.13,.63]
+    assert p.evaluate("!('bellVol' in __rangeGame.settings.audio) && !('bellVolume' in __rangeGame.audio)")
+    read='[__rangeGame.audio.localVolume,__rangeGame.audio.enemyVolume,__rangeGame.audio.stepVolume]'
+    assert p.evaluate(read)==[.78,.65,1.13]
     p.click('#btn-settings')
     p.click('[data-tabbtn=audio]')
     p.set_viewport_size(dict(width=568,height=320))
@@ -117,8 +116,8 @@ def verify(p,out):
     assert p.evaluate('''()=>{const s=__rangeGame.audio
       s.setVolume(0);const v=s.master.gain.value;s.setVolume(.42);return v===0&&s.master.gain.value>0}''')
     p.evaluate("__rangeGame._applyResetUI('audio')")
-    assert p.evaluate(read)==[1,1,1,1]
-    print('Self, opponent, steps, bell, mute, audition, storage and audio reset OK')
+    assert p.evaluate(read)==[1,1,1]
+    print('Self, opponent, steps, mute, audition, storage and audio reset OK')
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()

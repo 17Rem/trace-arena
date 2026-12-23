@@ -3,7 +3,7 @@ export function patchImpact(path,src,replace,splice){
   const cut=(a,b,val)=>{src=splice(src,a,b,val)}
   if(path==='range/game/config.js'){
     patch('audio: { master: 0.42, shotVol: 1, ambient: true }',
-      'audio: { master: 0.42, shotVol: 1, enemyVol: 1, stepVol: 1, bellVol: 1, ambient: true }')
+      'audio: { master: 0.42, shotVol: 1, enemyVol: 1, stepVol: 1, ambient: true }')
   }
   if(path==='range/game/hud.js'){
     // Sustain a dim edge while under fire. Never restart a full-screen
@@ -33,11 +33,10 @@ export function patchImpact(path,src,replace,splice){
       "    if (head) this.el.hitmark.classList.add('head');")
   }
   if(path==='range/game/sound.js'){
-    src="import {primeBell,playBell} from 'epex-extra/impact.mjs';\n"+src
     src="import {footfall,primeSteps} from 'epex-extra/footsteps.mjs';\n"+src
-    patch('    this.master = null;', '    this.master = null;\n    this.bellVolume=this.enemyVolume=this.stepVolume=this.localVolume=1;')
+    patch('    this.master = null;', '    this.master = null;\n    this.enemyVolume=this.stepVolume=this.localVolume=1;')
     patch('      this.master.gain.value = 0.42;', '      this.setVolume(this.volume??1);')
-    patch('      this.loadSamples();','      this.loadSamples();\n      primeBell(this);primeSteps(this);')
+    patch('      this.loadSamples();','      this.loadSamples();\n      primeSteps(this);')
     patch('const SELF_SHOT_GAIN = 1.5, OTHER_SHOT_GAIN = 1.2, STEP_GAIN = 1.8, HIT_GAIN = 3;',
       'const SELF_SHOT_GAIN=.83, OTHER_SHOT_GAIN=1.42, HIT_GAIN=3;')
     patch('    refDistance: 3,\n    maxDistance: 60,\n    rolloffFactor: 2.6,',
@@ -60,20 +59,13 @@ export function patchImpact(path,src,replace,splice){
       '  step(sprint=false){footfall(this,sprint)}\n\n')
     cut('  enemyStep(pos, sprint, camera) {','  slideStart()',
       '  enemyStep(pos,sprint,camera,weight=1){\n    if(pos && camera)footfall(this,sprint,pos,camera,weight);\n  }\n\n')
-    // Head feedback must run before the early returns for armour and shield breaks.
-    patch('  hit(head = false, shield = false, broke = false, gainScale = 1) {',
-      '  hit(head = false, shield = false, broke = false, gainScale = 1, killed = false) {')
-    patch('    if (broke) return;\n    gainScale *= HIT_GAIN;',
-      `    if(head && this.bellVolume>0)return playBell(this,broke,killed,gainScale,shield);
-    // With the chime off, keep ordinary flesh and shield feedback.
-    if (broke) return;
-    gainScale *= HIT_GAIN;`)
+    // Preserve the caller signature for incoming hits and replays. The hit
+    // location never selects a sample, pitch, volume or fallback tone.
+    patch('命中判定音：护甲 / 爆头 / 破甲 / 血肉','命中判定音：护甲 / 破甲 / 血肉')
+    patch('  hit(head = false, shield = false,','  hit(_head = false, shield = false,')
     patch('f0: head ? 2650 : 2150, f1: head ? 1750 : 1380','f0: 2150, f1: 1380')
     cut("    if (head) {\n      const s = this._pick('head');", "    const s = this._pick('hitFlesh');", '')
     patch('hitShield: [], head: [], break: [],','hitShield: [], break: [],')
-    patch('  shieldBreak(outgoing = false) {','  shieldBreak(outgoing = false, head = false) {')
-    patch('    const gain = outgoing ? HIT_GAIN : 1;',
-      '    const gain = outgoing ? HIT_GAIN * (head && this.bellVolume>0 ? .24 : 1) : 1;')
   }
   if(path!=='range/game/main.js')return src
   src="import {botStep} from 'epex-extra/footsteps.mjs';\n"+src
@@ -108,31 +100,28 @@ export function patchImpact(path,src,replace,splice){
   patch('    this.stats.hits++;\n    this.stats.dmg += dmg;',
     '    feedback(this,isHead,res,this._crImpact);\n    if(this.stats.firstHitAt<0)this.stats.firstHitAt=this.roundTime;\n    this.stats.dmg += dmg;')
   cut('    this.audio.hit(isHead, res.hadShield, res.broke);   // 滋崩', '\n', '')
-  patch('    if (res.broke) this.audio.shieldBreak(true);\n    if (res.killed) this.onBotKilled(bot);',
-    '    if (res.broke) this.audio.shieldBreak(true,isHead);\n    if (res.killed) this.onBotKilled(bot);')
-  patch('      this.effects.shieldBreakBurst(hit.point, armorHex);\n      this.audio.shieldBreak(true);',
-    '      this.effects.shieldBreakBurst(hit.point, armorHex);\n      this.audio.shieldBreak(true,isHead||batch?.head);')
   const old='    if (this.settings.hitmarker) this.hud.hit(isHead, res.killed);\n'
   if(src.split(old).length!==3)throw Error('Unexpected HUD hit sites')
   src=src.replaceAll(old,'')
   // Register the new volume with the existing keyboard, touch, save and reset handlers.
-  patch("'o-shotvol': 0,", "'o-shotvol': 0, 'o-bellvol': 0, 'o-enemyvol': 0, 'o-stepvol': 0,")
-  patch("'o-shotvol': 1 };", "'o-shotvol': 1, 'o-bellvol': 1, 'o-enemyvol': 1, 'o-stepvol': 1 };")
-  patch("      'o-shotvol': 'audio.shotVol',","      'o-shotvol': 'audio.shotVol',\n      'o-bellvol': 'audio.bellVol', 'o-enemyvol':'audio.enemyVol', 'o-stepvol':'audio.stepVol',")
+  patch("'o-shotvol': 0,", "'o-shotvol': 0, 'o-enemyvol': 0, 'o-stepvol': 0,")
+  patch("'o-shotvol': 1 };", "'o-shotvol': 1, 'o-enemyvol': 1, 'o-stepvol': 1 };")
+  patch("      'o-shotvol': 'audio.shotVol',","      'o-shotvol': 'audio.shotVol',\n      'o-enemyvol':'audio.enemyVol', 'o-stepvol':'audio.stepVol',")
   patch('    this.audio = new SoundKit();',`    this.audio = new SoundKit();
     this.audio.localVolume=this.settings.audio.shotVol;
-    for(const s of ['bell','enemy','step'])this.audio[s+'Volume']=this.settings.audio[s+'Vol'];`)
+    for(const s of ['enemy','step'])this.audio[s+'Volume']=this.settings.audio[s+'Vol'];`)
   patch('    d.audio = { ...DEFAULT_SETTINGS.audio, ...(saved.audio || {}) };',
     `    d.audio = { ...DEFAULT_SETTINGS.audio, ...(saved.audio || {}) };
-    for(const key of ['bellVol','enemyVol','stepVol'])
+    delete d.audio.bellVol;
+    for(const key of ['enemyVol','stepVol'])
       d.audio[key]=Number.isFinite(d.audio[key])?clamp(d.audio[key],0,1.5):1;`)
-  patch("    physSlider('o-shotvol', (v) => {",`    for(const s of ['bell','enemy','step'])physSlider('o-'+s+'vol',v=>{
+  patch("    physSlider('o-shotvol', (v) => {",`    for(const s of ['enemy','step'])physSlider('o-'+s+'vol',v=>{
       this.settings.audio[s+'Vol']=this.audio[s+'Volume']=v;
       $('v-'+s+'vol').textContent=Math.round(v*100)+'%';
     });
     physSlider('o-shotvol', (v) => {
       this.audio.localVolume=v;`)
-  patch("    uiSet('o-shotvol', aud.shotVol);",`    for(const s of ['bell','enemy','step']){
+  patch("    uiSet('o-shotvol', aud.shotVol);",`    for(const s of ['enemy','step']){
       const v=aud[s+'Vol'];
       uiSet('o-'+s+'vol', v);
       this.audio[s+'Volume']=v;

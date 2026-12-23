@@ -24,6 +24,12 @@ RIG="""()=>{
  g.abilityWorld.clearAll()
  g.settings.gfx.shells=true
  g.settings.hitmarker=true
+ const pick=g.audio._pick.bind(g.audio)
+ window.impactSounds=[]
+ g.audio._pick=key=>{
+   if(['hitShield','hitFlesh','break','head'].includes(key))impactSounds.push(key)
+   return pick(key)
+ }
  const after=g.effects.ejectShell.bind(g.effects)
  window.ejects=0
  g.effects.ejectShell=(...args)=>{window.ejects++;return after(...args)}
@@ -52,6 +58,7 @@ RIG="""()=>{
    step8(110)
    Object.assign(g.stats,{shots:0,hits:0,heads:0,dmg:0})
    window.ejects=0
+   impactSounds.length=0
    return info8()
  }
  window.info8=()=>{
@@ -64,13 +71,15 @@ RIG="""()=>{
         latch:g.feel.semiLatch,refresh:g.feel.nextDue-now,ejects:window.ejects,reload:g.reloading,rt:g.gun.reloadT,
         drum:rev?[rev.index,rev.pivot.rotation.z,rev.axis.rotation.z,rev.load.visible,rev.rounds.visible]:null,
         hit:[hit.className,getComputedStyle(hit.querySelector('i')).backgroundColor],
-        bell:Number.isFinite(g.audio._bell?.last)?g.audio._bell.last:null,alive:bot?.alive,shield:bot?.shield,hp:bot?.hp}
+        sounds:impactSounds.slice(),digits:[...document.querySelectorAll('#dmg-layer :is(.dmg-num,.dmg-float)')].map(el=>
+          [el.classList[0],el.textContent,getComputedStyle(el).color,getComputedStyle(el,'::after').content]),
+        alive:bot?.alive,shield:bot?.shield,hp:bot?.hp}
  }
 }"""
 
 def rig(p,bots=0):
     play(p,'court',bots,'ffa',37)
-    p.wait_for_function('!!__rangeGame.audio.samples?.hitFlesh?.length && !!__rangeGame.audio._bell')
+    p.wait_for_function('Object.values(__rangeGame.audio.samples||{}).flat().length===68')
     p.evaluate(RIG)
 
 def action(p,code):
@@ -133,7 +142,8 @@ def shots(p,out):
         rows.append(info)
     for scenario,head,shield,hp,ads in [
       ('body',0,100,100,False),('head',1,100,100,False),
-      ('break',1,30,100,True),('kill',1,0,50,True)
+      ('flesh-body',0,0,100,False),('flesh-head',1,0,100,False),
+      ('body-break',0,30,100,True),('break',1,30,100,True),('kill',1,0,50,True)
     ]:
         before=action(p,f'gun8("p9",4,{head},{shield},{hp})')
         pose='mouse8(true,2);step8(460,false);' if ads else ''
@@ -145,12 +155,23 @@ def shots(p,out):
         assert info['drum'][0]==(before['drum'][0]+1)%8 and not info['ejects'],info
         assert info['hit'][1]==('rgba(255, 49, 68, 0.82)' if head else 'rgb(255, 255, 255)'),info
         assert ('head' in info['hit'][0])==bool(head) and ('kill' in info['hit'][0])==(scenario=='kill'),info
-        assert (info['bell']!=before['bell'])==bool(head),info
+        assert info['sounds']==[('break' if shield<=info['dmg'] else 'hitShield') if shield else 'hitFlesh'],info
+        expected_color='rgb(255, 48, 56)' if head else 'rgb(255, 255, 255)'
+        expected_types={'dmg-float'} if scenario=='kill' else {'dmg-float','dmg-num'}
+        digits=[d for d in info['digits'] if d[1]==str(info['dmg'])]
+        assert {d[0] for d in digits}==expected_types and all(d[2:]==[expected_color,'none'] for d in digits),info
         if scenario=='break':assert info['shield']==0 and info['hp']==50,info
         if scenario=='kill':assert not info['alive'],info
         snapshot(p,out,'actual-'+scenario)
         rows.append(info)
         action(p,'mouse8(false,2);step8(510)')
+    # A head hit and a subsequent torso hit share a sum but retain their own float colours.
+    info=action(p,"""gun8('p9',6,true,0,300);mouse8(true);step8(16,false);mouse8(false);step8(395,false)
+        const g=__rangeGame;g.feel.reset()
+        g.player.pitch=Math.atan2(1.1-g.camera.position.y,6)
+        step8(15,false);mouse8(true);step8(16,false);mouse8(false);step8(15)""")
+    assert info['sounds']==['hitFlesh','hitFlesh'] and info['heads']==1 and info['dmg']==125,info
+    assert ['dmg-num','125','rgb(255, 255, 255)','none'] in info['digits'],info
     (out/'shots.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2),'utf8')
     print('All eight shooting paths and real unarmoured, armoured, break and kill feedback OK',flush=True)
     reload_page(p)

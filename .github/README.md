@@ -44,7 +44,9 @@
 
 **望月和亡妻** 开镜耗时约 140 毫秒，地面横移降至正常速度的 70%，与步枪、冲锋枪相同。望月每匣 5 发，两枪间隔约 1.30 秒，腰射有较大散布。亡妻腰射也沿准星发射光束，需持续跟住目标 0.9 秒才有完整伤害，每匣可打 4 束。
 
-在 **游戏设置 → 声音** 可分别调整自己的枪声、他人枪声、脚步声和爆头叮声。点「连续爆头」可按骤雨每分钟 1,020 发的射速试听连续 6 次命中。每次爆头只敲一下，连续命中时交替使用轻重两种杯声，破甲或击杀的尾音稍长。受击保留伤害方向及边缘提示，重狙的短暂枪线可通过曳光设置关闭。
+命中头部时，单次伤害和合计数字显示红色。命中身体时，合计数字恢复白色。两种命中都按目标的护甲状态播放打甲、破甲或打肉声，击杀提示保留。可以在 **游戏设置 → 声音** 试听这三种命中声，并分别调整自己的枪声、他人枪声和脚步声。
+
+受击保留伤害方向及边缘提示，重狙的短暂枪线可通过曳光设置关闭。
 
 如果桌面版 Edge 的右键拖动触发浏览器手势，可按 **F2** 打开设置，搜索「手势」。可复制本地文件地址到 Edge 的手势例外列表，或改用点按开镜。游戏不会改动浏览器设置。
 
@@ -69,7 +71,7 @@ npm --prefix tools/epex test
 | 命中和枪械 | `instant.mjs`、`target-shape.mjs`、`arsenal.mjs` | 即时命中、角色判定和枪械参数 |
 | 跟枪复盘 | `coach.mjs`、`review.js` | 分析跟枪偏差，回看目标运动与准星轨迹 |
 | 机器人 | `bot-skill.mjs`、`tactics.mjs`、`duelist.mjs`、`footwork.mjs` | 四档感知、交火决策、跟枪、身法和玩家移动控制器 |
-| 战斗反馈 | `target-face.mjs`、`sniper-trails.js`、`footsteps.mjs`、`impact.mjs` | 表情、枪线、方向脚步与爆头音效 |
+| 战斗反馈 | `target-face.mjs`、`sniper-trails.js`、`footsteps.mjs`、`impact.mjs` | 表情、枪线、方向脚步与命中反馈 |
 | 鼠标 | `combat-mouse.js`、`edge-input.js` | 多键同按、失焦清理和 Edge 鼠标手势处理 |
 | 观战和回放 | `lens.mjs`、`watch.js` | 用同一套视角数据驱动射击回放与第一视角观战 |
 | 地图和模型 | `fields.mjs`、`districts.js`、`target-rig.js`、`weapon-models.js` | 地形、场景、目标和第一视角枪模 |
@@ -82,7 +84,7 @@ npm --prefix tools/epex test
 构建需要自行准备获准使用且版本匹配的原包，放在 `public/epex/` 下，目录内应包含 `range/game/main.js` 和原有资源。构建过程在内存中应用修改。源文件中的定位片段缺失或不唯一时，构建会中止。
 
 1. 安装 Python 3、FFmpeg 和带 WebGL 2 的浏览器。以下示例使用 Microsoft Edge，也可以把 `msedge` 改为已安装的 `chrome` 或 Playwright 的 `chromium`。
-2. 执行 `python -m pip install playwright numpy`。按[音效准备说明](../tools/epex/foley/README.md)生成 `cup.wav` 和 `steps.wav`。也可用 `python tools/epex/foley/mix_game.py --from-game TRACE.html` 从本地 v0.13.0 下载文件恢复这两段音效。
+2. 执行 `python -m pip install playwright numpy`。按[音效准备说明](../tools/epex/foley/README.md)生成 `steps.wav`。也可用 `python tools/epex/foley/mix_game.py --from-game TRACE.html` 从下载的 v0.14.0 单文件中恢复脚步声。
 3. 第一次构建时，先生成带占位图的本地单文件，用它渲染预览图，再进行正式构建。
 
 ```sh
@@ -128,4 +130,4 @@ python tools/epex/verify_mouse.py --channel msedge
 python tools/epex/verify_edge_return.py
 ```
 
-`verify_chain.py` 使用游戏声音引擎，输出同一组 28 次命中的纯反馈与带枪声版本，保存在 `output/headshots/`。`verify_round.py --only skip` 检查复活、空格长按和配装。`verify_lens.py` 支持 30、60 和 144 Hz 的模拟步长，逐次对比回放相机与原始射线。`verify.py --live ffa --field arena` 和 `verify.py --live tdm --field forts` 可以让本地对局按真实时间进行到达标结算。
+`verify_chain.py` 通过游戏声音引擎对比同一组 28 次头部与躯干命中，检查选用的采样和最终波形。纯命中声与带枪声的试听保存在 `output/headshots/`。`verify_round.py --only skip` 检查复活、空格长按和配装。`verify_lens.py` 支持 30、60 和 144 Hz 的模拟步长，逐次对比回放相机与原始射线。`verify.py --live ffa --field arena` 和 `verify.py --live tdm --field forts` 可以让本地对局按真实时间进行到达标结算。

@@ -215,7 +215,8 @@ export function bindSpectator(g,weapons){
   function hit(bot,target,head,shield,broke){
     if(bot!==current() || !bot.alive)return
     if(g.settings.hitmarker)g.hud.hit(head,!target.alive)
-    g.audio.hit(head,shield,broke,.85,!target.alive)
+    if(broke)g.audio.shieldBreak(true)
+    else g.audio.hit(head,shield,false,.85)
   }
   function shot(bot){if(bot===current())pressed=true}
   function tracer(point){tracers.push(point)}

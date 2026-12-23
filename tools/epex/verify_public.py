@@ -35,7 +35,7 @@ def run(url,channel,mode,feedback=False):
             assert p.title()=='循迹 TRACE · 单人竞技'
             assert p.is_visible('#menu-solo-game')
             assert p.evaluate('window.isSecureContext')
-            p.wait_for_function('Object.values(__rangeGame.audio.samples||{}).flat().length===68 && __rangeGame.audio._bell?.buffer?.length===4560')
+            p.wait_for_function('Object.values(__rangeGame.audio.samples||{}).flat().length===68 && __rangeGame.audio.footfalls?.length===11520')
             p.click('[data-mode="'+mode+'"]')
             snapshot(p,folder,'home')
             p.click('#menu-solo-game')

@@ -41,8 +41,7 @@
   box-shadow:0 0 0 1px #400612aa,0 0 4px #21040bba,0 0 6px #ff30432b;
 }
 #hitmark.kill:not(.head) i{margin:-4px 0 0 -1.25px}
-#dmg-layer :is(.dmg-num,.dmg-float).head{color:rgba(255,101,112,.95)}
-#dmg-layer :is(.dmg-num,.dmg-float).head::after{color:rgba(255,149,153,.96)}
+#dmg-layer :is(.dmg-num,.dmg-float).head{color:#ff3038}
 #sight-quick {
   text-align:left;display:block;background:transparent;padding:0;width:100%;border:0;
   color:var(--mint);font-weight:700;
