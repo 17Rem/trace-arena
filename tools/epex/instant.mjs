@@ -1,6 +1,7 @@
 import {targetHit, headY} from './target-shape.mjs'
 import {recordRay} from './lens.mjs'
 import {headScale} from './arsenal.mjs'
+import {duelDamage} from './deadeye.mjs'
 import {rangedDamage} from './balance.mjs'
 
 // Range lanes extend to 100 metres. Use a finite segment so collision ordering
@@ -31,7 +32,7 @@ export function cast(g,origin,dir,shooter=null,range=256,skip=null,sphere=null) 
     normal:dome ? dir.clone().negate() : wall?.normal}
 }
 
-export function instantShot(g,origin,dir,visual,skip,shooter,damage,sphere,tier,batch=null) {
+export function instantShot(g,origin,dir,visual,skip,shooter,damage,sphere,tier,batch=null,shot=null) {
   if(g._goalMet || g.mpKillcamPlay || (shooter && !shooter.alive))return
   const hit=cast(g,origin,dir,shooter,256,skip,sphere)
   const {actor,point,isHead,normal}=hit
@@ -48,8 +49,13 @@ export function instantShot(g,origin,dir,visual,skip,shooter,damage,sphere,tier,
     return
   }
   const id=shooter?shooter.fireWeapon:g.settings.weapon
-  if(isHead && (!shooter || g.mpLocalSim))damage*=headScale(id)
-  damage=rangedDamage(id,damage,origin.distanceTo(point))
+  const metres=origin.distanceTo(point)
+  if(g.duelMode && (shot || shooter?._duelShot)){
+    damage=duelDamage(shot||shooter._duelShot,metres,isHead)
+  }else{
+    if(isHead && (!shooter || g.mpLocalSim))damage*=headScale(id)
+    damage=rangedDamage(id,damage,metres)
+  }
   if(!shooter){
     g.onBotHit(actor,hit,isHead,damage,batch)
     return

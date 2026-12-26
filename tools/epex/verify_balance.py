@@ -10,7 +10,7 @@ SPEEDS={'vx9':.80,'tr9':.80,'kx4':.60,'rk9':.60,'p9':1,'sg12':.80,'sr50':.35,'cr
 # Body and head damage at the surface of a stationary target.
 HITS={
     'vx9':{15:(12,18),25:(10.5,15.8),35:(9,13.5),50:(9,13.5)},
-    'tr9':{20:(13,19.5),30:(11.7,17.6),40:(10.4,15.6),50:(10.4,15.6)},
+    'tr9':{20:(16,24),30:(14.4,21.6),40:(12.8,19.2),50:(12.8,19.2)},
     'kx4':{50:(13,26)},'rk9':{50:(16,32)},'p9':{50:(45,80)},'sr50':{50:(110,220)}
 }
 
@@ -175,7 +175,7 @@ DISTANCE="""()=>{
        p.shield=0;p.hp=p.maxHp=1000;p.spawnProtect=0
        const start=b.pos.clone().setY(1.62)
        const dir=p.pos.clone().setY(y).sub(start).normalize()
-       g.onEnemyShot(b,start,dir,({vx9:12,tr9:13,kx4:13,rk9:16,p9:45,sr50:110,sg12:16})[id],id,false,p)
+       g.onEnemyShot(b,start,dir,({vx9:12,tr9:16,kx4:13,rk9:16,p9:45,sr50:110,sg12:16})[id],id,false,p)
        rows.push({id,d,head,dealt,received:1000-p.hp,hits,metres,shots:g.stats.shots,heads:g.stats.heads})
        g.segWorld=wall;Math.random=rand
        mouse8(false,2);step8(310,false)
@@ -205,7 +205,7 @@ def check_sheet(p,out):
     p.click('#menu-weapon-data')
     slider=p.locator('#catalog-metres')
     for gun,metres,body,head,dps in [
-        ('vx9',25,10.5,15.8,178.5),('tr9',30,11.7,17.6,165.75),('sg12',18,32,32,43.73)
+        ('vx9',25,10.5,15.8,178.5),('tr9',30,14.4,21.6,172.8),('sg12',18,32,32,43.73)
     ]:
         p.click('[data-catalogweapon='+gun+']')
         slider.fill(str(metres))

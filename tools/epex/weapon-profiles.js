@@ -3,13 +3,20 @@ import * as T from 'three'
 export const palettes={
   // main shell, guard plate, trim, pilot lights
   vx9:  [0x5b7380,0xe0e7e4,0x149daf,0x6cfff4],
-  tr9:  [0x235a5a,0x7ec3b2,0xf4b858,0xffed95],
+  tr9:  [0x1a435a,0x9cc9d4,0xf09739,0x51faff],
   kx4:  [0x334770,0x9daec2,0x4591ed,0x79eaff],
   rk9:  [0x66403b,0xbc6043,0xc88a53,0xff9863],
   p9:   [0x394150,0xb0b9c4,0xc58b45,0xffcf62],
   sg12: [0x505460,0xeb662f,0xf7a632,0xffd871],
   sr50: [0x566270,0xdad6c4,0xa68a41,0xffde85],
   cr7:  [0x41385b,0x998dc1,0x9764d1,0x67fcff]
+}
+
+export const duelPalettes={
+  kx4: [0x1d4054,0xd4e9e9,0xf28e57,0x62fbea],
+  p9:  [0x402926,0xc67641,0xeaba66,0xffc576],
+  sr50:[0x23283f,0x77659d,0xbab8ff,0x53e6ff],
+  rk9: [0x284443,0xeee1bd,0xe5ad60,0xffda91]
 }
 
 // A single vertex-coloured mesh per held world weapon. Unlit actor colours
@@ -24,11 +31,13 @@ const cube=new T.BoxGeometry()
 const round=new T.CylinderGeometry(.5,.5,1,10,1).rotateX(Math.PI/2)
 const across=new T.CylinderGeometry(.5,.5,1,12,1).rotateZ(Math.PI/2)
 
-export function carryModel(id){
+export function carryModel(id,duel=false){
   if(!specs[id])id='vx9'
-  if(cache.has(id))return cache.get(id)
-  const [length,front]=specs[id]
-  const [body,panel,trim,light]=palettes[id]||palettes.sr50
+  duel=!!(duel&&duelPalettes[id])
+  const key=(duel?'duel-':'')+id
+  if(cache.has(key))return cache.get(key)
+  const [length,front]=duel&&id==='rk9'?[.584,.349]:specs[id]
+  const [body,panel,trim,light]=(duel?duelPalettes[id]:palettes[id])||palettes.sr50
   const dark=0x283343,black=0x141d2b,steel=0x7f8d9c
   const pos=[],color=[],pt=new T.Vector3(),tone=new T.Color()
   function part(ink,x,y,z,w,h,d,geo=cube,angle=0){
@@ -54,7 +63,7 @@ export function carryModel(id){
       part(steel,0,0,-.046,.093,.093,.072,round)
       part(trim,0,0,-.023,.096,.096,.014,round)
       part(dark,0,.047,-.024,.057,.014,.05)
-      for(const side of [-1,1]){
+      if(!duel)for(const side of [-1,1]){
         part(dark,side*.031,.07,-.024,.005,.04,.011)
         part(trim,side*.031,.059,-.024,.006,.011,.012)
       }
@@ -70,11 +79,14 @@ export function carryModel(id){
       part(dark,0,.009,-(length+front)*.5,.035,.035,length-front,round)
       part(black,0,.009,-length+.03,.049,.049,.06,round)
       if(id==='tr9'){
-        part(dark,0,-.08,-.171,.108,.135,.135,across)
-        part(panel,0,-.08,-.171,.113,.112,.112,across)
-        part(black,0,-.08,-.171,.116,.087,.087,across)
-        part(trim,0,-.08,-.171,.118,.044,.044,across)
-        reach=-.19
+        part(black,0,-.093,-.098,.047,.138,.067,cube,.10)
+        part(panel,0,-.117,-.101,.05,.058,.056,cube,.10)
+        part(light,0,-.116,-.101,.052,.041,.024,cube,.10)
+        for(const s of [-1,1]){
+          part(dark,s*.04,.009,-.203,.013,.052,.133)
+          part(light,s*.047,.014,-.206,.006,.011,.122)
+        }
+        reach=-.207
       }else if(id==='sg12'){
         part(steel,0,-.023,-.326,.033,.033,.321,round)
         part(panel,0,-.034,-.322,.067,.061,.128)
@@ -83,6 +95,14 @@ export function carryModel(id){
           part(body,0,.003,-.063-.021*i,.107,.019,.017)
         }
         reach=-.316
+      }else if(duel&&id==='rk9'){
+        part(steel,0,-.019,-.377,.022,.022,.249,round)
+        part(trim,0,.009,-.415,.04,.04,.014,round)
+        part(panel,0,-.013,.112,.061,.064,.134,cube,.19)
+        part(trim,0,-.049,-.044,.021,.067,.013,cube,.35)
+        part(trim,0,-.087,.006,.023,.014,.114,cube,.25)
+        part(trim,0,-.084,.062,.022,.042,.015,cube,-.36)
+        reach=-.265
       }else if(id==='rk9'){
         part(black,0,-.063,-.113,.055,.14,.073,cube,.16)
         part(dark,0,-.143,-.149,.057,.084,.082,cube,.48)
@@ -103,9 +123,6 @@ export function carryModel(id){
           part(light,.03*s,.038,-.524,.014,.009,.253)
           part(panel,.03*s,.009,-.627,.026,.061,.087)
         }
-      }else if(id==='tr9'||id==='kx4'){
-        part(black,0,.058,-.082,.049,.04,.063)
-        part(dark,0,.078,-.082,.058,.058,.083,round)
       }else{
         part(dark,0,.056,-.081,.054,.034,.054)
       }
@@ -117,6 +134,6 @@ export function carryModel(id){
   geometry.computeVertexNormals()
   geometry.userData.shared=true
   const data={geometry,length,reach}
-  cache.set(id,data)
+  cache.set(key,data)
   return data
 }

@@ -11,12 +11,15 @@ import {patchMobile} from './mobile.mjs'
 import {patchSights} from './reticle.mjs'
 import {patchTargets} from './targets.mjs'
 import {arsenal,gunIds} from './arsenal.mjs'
+import {singles} from './deadeye.mjs'
 import {rotation} from './fields.mjs'
 import {patchWeapons} from './weapon-build.mjs'
 import {patchImpact} from './impact-build.mjs'
 import {patchLens} from './lens-build.mjs'
+import {patchDeadeye} from './deadeye-build.mjs'
 import {patchSpectator} from './watch-build.mjs'
 
+const modelIds=[...gunIds,...singles.map(id=>'duel-'+id)]
 const here = fileURLToPath(new URL('./', import.meta.url))
 const root = resolve(here, '../..')
 const source = join(root, 'public/epex')
@@ -28,7 +31,7 @@ if(!existsSync(join(source,'range/game/main.js'))){
 if(!existsSync(join(here,'foley/steps.wav')))
   throw Error('缺少 steps.wav，生成步骤见 tools/epex/foley/README.md')
 if(!bootstrap){
-  const images=[...rotation.map(id=>id+'.jpg'),...gunIds.map(id=>'guns/'+id+'.png')]
+  const images=[...rotation.map(id=>id+'.jpg'),...modelIds.map(id=>'guns/'+id+'.png')]
   const missing=images.filter(file=>!existsSync(join(here,'previews',file)))
   if(missing.length)throw Error('缺少预览图 '+missing.join('、')+'。先用 --bootstrap-previews 构建，再运行地图和武器预览脚本。')
 }
@@ -149,7 +152,7 @@ const embeddedAudio = splice(sound,'      const res = await fetch(', '      cons
   '      const arr = Uint8Array.from(atob(__EPEX_AUDIO__[name]), c => c.charCodeAt(0)).buffer;\n')
 const mp = replace(text('range/game/mp.js'),'this.selfId = null;', "this.selfId = 'local-player';")
 const weaponsDir=join(here,'previews/guns')
-const gunPictures=Object.fromEntries(gunIds.map(id=>[
+const gunPictures=Object.fromEntries(modelIds.map(id=>[
   id,bootstrap?'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E':
     'data:image/png;base64,'+readFileSync(join(weaponsDir,id+'.png'),'base64')
 ]))
@@ -177,6 +180,7 @@ const result = await build({
       code = patchImpact(path.split('/public/epex/').pop(),code,replace,splice)
       code = patchLens(path.split('/public/epex/').pop(),code,replace,splice)
       code = patchSpectator(path.split('/public/epex/').pop(),code,replace,splice)
+      code = patchDeadeye(path.split('/public/epex/').pop(),code,replace)
       if(process.argv.includes('--inspect-game') && path.includes('/range/game/')){
         const dump=join(root,'output/epex-v11/sources')
         mkdirSync(dump,{recursive:true})
@@ -201,7 +205,7 @@ const gameCss = text('range/range.css')
   .replace(/\.dmg-(?:num|float)\.head::after\s*\{[^}]+\}/g,'')
   .replace(/\/\*[^*]*作者[^*]*\*\//g,'')
   .replace(/^[ \t]*(?:html[^\n{}]* )?\.author-[^{]+\{[^{}]*\}/gm,'')
-const css = [gameCss,local('offline.css'),local('trace.css'),local('tune.css'),local('arena.css'),local('phone.css'),local('sights.css'),local('target.css'),local('watch.css')].join('\n')
+const css = [gameCss,local('offline.css'),local('trace.css'),local('tune.css'),local('arena.css'),local('phone.css'),local('sights.css'),local('target.css'),local('watch.css'),local('scope.css'),local('deadeye.css')].join('\n')
 const license = readFileSync(new URL('../LICENSE',import.meta.resolve('three')),'utf8')
 let html = text('range/index.html')
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
@@ -242,6 +246,8 @@ html = splice(html,'<div class="death-card">','</div>',[
   '<button class="death-loadout" id="death-loadout" type="button">换配装</button>'
 ].join(''))
 html = splice(html,'<div class="menu-shell">','<div class="menu-pop hidden" id="news-pop">',local('lobby.html'))
+const matchModes='<button class="chip on" data-v="ffa" type="button">个人竞技</button>\n            <button class="chip" data-v="tdm" type="button">团队竞技</button>'
+html = replace(html,matchModes,matchModes+'\n            <button class="chip" data-v="duel" type="button">枪法死斗</button>')
 html = replace(html,'<div id="settings" class="drawer hidden"',local('armory.html')+local('session.html')+'\n  <div id="settings" class="drawer hidden"')
 html = splice(html, '<h3>更新公告', '<div class="menu-pop hidden" id="rooms-pop">',
   local('profile.html')+'\n')

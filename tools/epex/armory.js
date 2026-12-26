@@ -1,4 +1,8 @@
 import {kitPool,validAbility} from './stim.mjs'
+import {optics,fitted,fitScope,projectorGun} from './scope.mjs'
+import {paintScopes} from './scope-ui.js'
+import {singleKit} from './deadeye.mjs'
+import {singlePicker} from './deadeye-ui.js'
 import {icon} from './icons.js'
 import {gunIds as guns,gunSpec,savedPair} from './arsenal.mjs'
 
@@ -10,8 +14,8 @@ export function thumbnail(id){
 const glyphs={stim:'boost',dome:'shield',updraft:'draft',grapple:'hook',smoke:'smoke'}
 const text=(id,s)=>{$(id).textContent=s}
 const key=mode=>'trace.kit.'+mode
-const modeName=mode=>mode==='tdm'?'团队竞技':'个人竞技'
-const currentMode=()=>document.querySelector('#sg-mode .on')?.dataset.v==='tdm'?'tdm':'ffa'
+const modeName=mode=>mode==='duel'?'枪法死斗':mode==='tdm'?'团队竞技':'个人竞技'
+const currentMode=()=>document.querySelector('#sg-mode .on')?.dataset.v||'ffa'
 const pref=mode=>{try{return JSON.parse(localStorage.getItem(key(mode)))}catch{return null}}
 
 // A native dialog isolates keyboard focus and consumes the Escape that closes
@@ -66,13 +70,16 @@ export function bindArmory(g,weapons,abilities){
   const view=modal(g,dialog,'loadout',back)
   const slots=Array.from(dialog.querySelectorAll('[data-slot]'))
   const stored={}
-  const normalize=(mode,kit)=>({
-    guns:savedPair(kit?.guns),
-    ability:validAbility(mode,kit?.ability??(mode==='tdm'?'dome':'stim'))
-  })
+  const normalize=(mode,kit)=>{
+    if(mode==='duel')return singleKit(kit)
+    const guns=savedPair(kit?.guns)
+    return {guns,optics:fitted(guns,kit?.optics),clear:guns.map((_,i)=>kit?.clear?.[i]!==false),
+      ability:validAbility(mode,kit?.ability??(mode==='tdm'?'dome':'stim'))}
+  }
   // New, per-mode saves keep the two loadouts and the range independent.
   const selection=mode=>normalize(mode,stored[mode]??pref(mode))
   let mode,edit,slot,afterDeath
+  const paintSingle=singlePicker(g,images,id=>{edit.guns=[id];paintSingle(id)})
   const selected=(el,yes)=>el.setAttribute('aria-pressed',String(yes))
   function paintGuns(){
     const id=edit.guns[slot],w=weapons[id]
@@ -81,10 +88,17 @@ export function bindArmory(g,weapons,abilities){
       selected(el,i===slot)
       el.querySelector('b').textContent=weapons[gun].name
       el.querySelector('img').src=images[gun]
+      el.querySelector('small').textContent=optics[edit.optics[i]].label
     })
     for(const b of $('kit-weapons').children)selected(b,b.dataset.gun===id)
     text('kit-slot-title',slot?'选择副武器':'选择主武器')
-    text('kit-spec',gunSpec(w))
+    text('kit-spec',edit.optics[slot]==='native'?gunSpec(w):gunSpec(w).replace(/^1× 红点　/,''))
+    $('kit-clear-label').hidden=!projectorGun(id)
+    $('kit-clear').checked=edit.clear[slot]
+    paintScopes(g,id,edit.optics[slot],choice=>{
+      edit.optics[slot]=choice;paintGuns();g.audio.ui()
+      $('kit-scopes').querySelector('[aria-pressed=true]').focus({preventScroll:true})
+    })
   }
   function paintSkill(){
     const a=abilities[edit.ability]
@@ -96,7 +110,8 @@ export function bindArmory(g,weapons,abilities){
     slot=i;paintGuns()
   }
   for(const [i,item] of slots.entries())item.onclick=()=>pickSlot(i)
-  $('kit-swap').onclick=()=>{edit.guns.reverse();paintGuns()}
+  $('kit-clear').onchange=()=>{edit.clear[slot]=$('kit-clear').checked}
+  $('kit-swap').onclick=()=>{edit.guns.reverse();edit.optics.reverse();edit.clear.reverse();paintGuns()}
   for(const id of guns){
     const b=document.createElement('button'),w=weapons[id]
     b.dataset.gun=id;b.title=w.name+' · '+gunSpec(w)
@@ -105,7 +120,7 @@ export function bindArmory(g,weapons,abilities){
     b.lastChild.src=images[id]
     b.querySelector('b').textContent=w.name
     b.querySelector('small').textContent=w.role
-    b.onclick=()=>{edit.guns[slot]=id;paintGuns();g.audio.ui()}
+    b.onclick=()=>{edit.guns[slot]=id;edit.optics[slot]=fitScope(id,edit.optics[slot]);paintGuns();g.audio.ui()}
     $('kit-weapons').append(b)
   }
   const shuffle=document.createElement('button')
@@ -114,6 +129,7 @@ export function bindArmory(g,weapons,abilities){
   shuffle.onclick=()=>{
     const remaining=guns.slice()
     edit.guns=[0,1].map(()=>remaining.splice(Math.floor(Math.random()*remaining.length),1)[0])
+    edit.optics=fitted(edit.guns,edit.optics)
     paintGuns();g.audio.ui()
   }
   $('kit-slot-title').parentElement.append(shuffle)
@@ -123,7 +139,8 @@ export function bindArmory(g,weapons,abilities){
     edit=dead?normalize(mode,g.matchKit):selection(mode)
     afterDeath=dead
     if(!dead)g.closePopups()
-    text('kit-title',dead?'更换配装':'选择配装')
+    dialog.classList.toggle('single',mode==='duel')
+    text('kit-title',mode==='duel'?'选择武器':dead?'更换配装':'选择配装')
     const goal=+$('sg-bots').value?$('sg-kill').value+' 杀获胜':'自由探索'
     text('kit-context',modeName(mode)+'　/　'+(dead?(g.player.alive?'保护剩余 '+g.player.spawnProtect.toFixed(1)+' 秒':'调整期间暂停复活'):goal))
     text('kit-back',dead?'取消换装':'返回对局设置')
@@ -131,6 +148,14 @@ export function bindArmory(g,weapons,abilities){
     $('kit-deploy').querySelector('span').textContent=dead?'确认换装':'开始对局'
     const skills=$('kit-abilities')
     skills.replaceChildren()
+    if(!dead)g.mapQueue.prepare(document.querySelector('#sg-map .chip.on')?.dataset.v || 'random')
+    if(mode==='duel'){
+      slot=0
+      paintSingle(edit.guns[0]);view.show()
+      dialog.scrollTop=0
+      $('single-guns').querySelector('[aria-pressed=true]').focus({preventScroll:true})
+      return
+    }
     for(const id of kitPool(mode)){
       const btn=document.createElement('button')
       btn.dataset.skill=id
@@ -142,7 +167,6 @@ export function bindArmory(g,weapons,abilities){
     pickSlot(0);paintSkill();view.show()
     dialog.scrollTop=0
     slots[0].focus({preventScroll:true})
-    if(!dead)g.mapQueue.prepare(document.querySelector('#sg-map .chip.on')?.dataset.v || 'random')
   }
   function back(){
     view.hide()
@@ -162,6 +186,7 @@ export function bindArmory(g,weapons,abilities){
     view.hide()
     if(!afterDeath){g.deployLocal();return}
     if(!g.canEquip()||!g.mpLocalSim)return
+    if(g.duelMode)g.deadeye.reset()
     g.matchKit=selection(mode)
     g.slots=[...g.matchKit.guns];g.activeSlot=0
     g.resetAmmo(g.slots)

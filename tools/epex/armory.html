@@ -4,13 +4,22 @@
       <div><div class="trace-kicker"><span></span> LOADOUT</div><h2 id="kit-title">选择配装</h2></div>
       <p id="kit-context"></p>
     </header>
+    <section id="single-kit">
+      <div class="kit-label"><b>本次生命使用一把枪</b><small>个人死斗　·　无战术技能</small></div>
+      <div id="single-guns" aria-label="选择武器"></div>
+      <div id="single-guide"><b id="single-stats"></b><p id="single-note" aria-live="polite"></p></div>
+    </section>
     <div class="kit-carry" aria-label="选择要编辑的枪位">
-      <button data-slot="0"><em>1</em><span>主武器<b></b></span><img alt=""></button>
+      <button data-slot="0"><em>1</em><span>主武器<b></b><small></small></span><img alt=""></button>
       <button id="kit-swap" aria-label="交换主副武器" title="交换主副武器"><i data-icon="switch"></i></button>
-      <button data-slot="1"><em>2</em><span>副武器<b></b></span><img alt=""></button>
+      <button data-slot="1"><em>2</em><span>副武器<b></b><small></small></span><img alt=""></button>
     </div>
     <div class="kit-label kit-picker"><b id="kit-slot-title">选择主武器</b><small id="kit-spec" aria-live="polite"></small></div>
     <div id="kit-weapons" aria-labelledby="kit-slot-title"></div>
+    <div class="kit-label kit-glass"><b>瞄准镜</b><small id="kit-zoom" aria-live="polite"></small>
+      <label id="kit-clear-label"><input id="kit-clear" type="checkbox">开镜只留准星</label>
+    </div>
+    <div id="kit-scopes" aria-label="瞄准镜"></div>
     <div class="kit-label"><b>战术技能</b><small id="kit-bind"></small></div>
     <div id="kit-abilities" aria-label="战术技能"></div>
     <p id="kit-tip" aria-live="polite"></p>

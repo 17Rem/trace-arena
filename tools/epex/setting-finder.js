@@ -78,6 +78,8 @@ export function bindFinder(g,d,names){
     add(d.querySelector('#o-autosprint').closest('.tgl'),'自动奔跑',words.auto)
     add(d.querySelector('.crouch-quick'),'蹲下方式',words.crouch)
     add(d.querySelector('#tune-dpi').closest('label'),'鼠标 DPI','360° 转身 距离 厘米')
+    add(d.querySelector('.duel-preferences'),'高倍狙开镜相对灵敏度','枪法死斗 高倍狙 星落 黑百合 狙击镜 守望 OW')
+    add(d.querySelector('.duel-preferences'),'杠杆步枪开镜相对灵敏度','枪法死斗 杠杆 白桦 艾什 守望 OW')
     add(d.querySelector('.sight-choice'),'腰射准星',words.cross,'hip')
     add(d.querySelector('#sight-link'),'开镜准星',words.cross+' 开镜 瞄准 ads 瞄具 分开 独立','ads')
     add(d.querySelector('.sight-colors'),'腰射准星颜色','准星配色 自定义颜色','hip')

@@ -1,6 +1,7 @@
 // One view axis for the hit test, recorded shots and spectator camera.
 // Error comes from perception, delayed correction and motion, never a second roll
 // between the reticle and the shot (except physical shotgun pellets).
+import {feedCharge,recoverTime,trigger} from './deadeye.mjs'
 import {skills} from './bot-skill.mjs'
 import {pelletRay,precisionCone} from './balance.mjs'
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
@@ -61,7 +62,7 @@ export function newSight(b) {
   b.scope=0
   b.aiming=false
   b._aim={
-    sampleAt:0,history:[],lock:null,settled:0,trigger:0,adjust:0,
+    charge:0,cool:0,sampleAt:0,history:[],lock:null,settled:0,trigger:0,adjust:0,
     yawRate:0,pitchRate:0,noiseX:0,noiseY:0,nextX:0,nextY:0,
     kick:0,phase:rand(0,6.28),tempo:.93+((b.index||0)*13%17)/100
   }
@@ -126,7 +127,7 @@ export function track(b,dt,ctx,k,enemy,gun,want,eyeHeight,adsSeconds) {
   const yaw=engaged?Math.atan2(-dx,-dz):seen?b.yaw:searchYaw(b,t,want)
   const travelling=b.slideT>0||q.running||q.run||q.climbing||q.maneuver?.wall&&!q.maneuver.kicked
   const scoped=engaged && !travelling && (marksman||d>8.6&&gun.id!=='sg12') && Math.abs(angle(yaw-b.yaw))<.36
-  b.aiming=!!(ready && (b.crBeaming || (scoped || !seen && b.aiming && t-a.lost<.24 && !travelling)))
+  b.aiming=!!((!gun.duel||gun.adsVertical) && ready && (b.crBeaming || (scoped || !seen && b.aiming && t-a.lost<.24 && !travelling)))
   b.scope=clamp(b.scope+(b.aiming?dt:-dt)/adsSeconds,0,1)
   if(t>=a.adjust){
     a.adjust=t+rand(.12,.26)*a.tempo
@@ -159,6 +160,10 @@ export function track(b,dt,ctx,k,enemy,gun,want,eyeHeight,adsSeconds) {
   a.ready=!!(engaged && ready && !travelling && t>=a.trigger && error<(marksman?.48:.79)+d*.008)
   a.settled=a.ready && b.aiming && b.scope>=.999 && !b.vy && b.speed<3.5 && q.body?.onGround!==false?
     a.settled+dt:0
+  if(gun.duel&&gun.id==='sr50'){
+    a.charge=feedCharge(a.charge,dt,b.aiming&&b.scope>=.999,a.cool)
+    a.cool=Math.max(0,a.cool-dt)
+  }
   a.skill=k
   return seen
 }
@@ -172,10 +177,21 @@ export function squeeze(b,dt,ctx,target,d,gun,eyeHeight) {
     ctx.game._goalMet || ctx.game.mpKillcamPlay)return
   const sniper=precisionGun(gun.id)
   if(sniper && (!b.aiming || b.scope<.999 || a.settled<skills[a.skill].settle))return
+  if(gun.duel){
+    // Fire only at the recorded aim point. Scoped bots pay zoom, charge,
+    // recovery and magazine costs even after losing a target.
+    if(b.aiming&&b.scope<.995 || !b.aiming&&b.scope>.08)return
+    if(sniper && (a.cool>0 || a.charge<.98&&a.charge<Math.max(.47,((target.hp||100)+(target.shield||0)-12)/108)))return
+    gun=trigger(gun,b.aiming,a.charge)
+  }
   if(d>(sniper?95:gun.id==='sg12'?18:gun.kind==='冲锋枪'?32:44))return
   const eye=eyeOf(b,eyeHeight)
   const muzzle=b.muzzle.getWorldPosition(eye.clone())
   if(ctx.game.segWorld(eye,muzzle,null,true))return
+  if(gun.duel){
+    if(sniper){a.cool=recoverTime;a.charge=0}
+    b._duelShot=gun
+  }
   const dir=sightLine(b,eye.clone())
   let pellets
   if(gun.pellets>1){
@@ -198,7 +214,7 @@ export function squeeze(b,dt,ctx,target,d,gun,eyeHeight) {
   b.botFireFX()
   b._lastTrigger=ctx.time
   // A shot snapshot and the live magazine counter must show the same round.
-  b.fdMag=Math.max(0,b.fdMag-(gun.id==='cr7'?2:1))
+  b.fdMag=Math.max(0,b.fdMag-(gun.duel?gun.ammoPerShot:gun.id==='cr7'?2:1))
   const dmg=gun.dmgBody*(gun.falloff?.find(([to])=>d<=to)?.[1]??1)
   // Keep the central ray even for a shotgun. Its pellets are stored separately.
   pellets.forEach((pd,i)=>ctx.fireEnemy(b,eye,pd,dmg,gun.id,i>0,target,pellets))

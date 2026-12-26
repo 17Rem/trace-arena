@@ -122,6 +122,7 @@ def gameplay(p):
       const g=__rangeGame,canvas=g.canvas,gun=g.gun,blur=g.vmBlur,results=[]
       const aim=down=>canvas.dispatchEvent(new MouseEvent(down?'mousedown':'mouseup',{bubbles:true,button:2}))
       const direct=gun.render,post=blur.render,draw=g._drawScopeCross,starting=g.settings.gfx.adsBlur
+      const initialKit=g.matchKit
       let mark,drawn=0,suppressed=0
       const count=()=>{if(mark?.visible)drawn++;else suppressed++}
       gun.render=function(...args){count();return direct.apply(this,args)}
@@ -129,6 +130,7 @@ def gameplay(p):
       g._drawScopeCross=function(...args){drawn++;return draw.apply(this,args)}
       try{
         for(const id of Object.keys(g._capacity).filter(id=>id!=='kn')){
+          g.matchKit={guns:[id],optics:['native'],clear:[false]}
           g.activeSlot=0;g.slots=[id,id==='vx9'?'kx4':'vx9']
           g.setWeapon(id,true);g.resetAmmo();g.feel.reset()
           advanceTime(780);aim(true);advanceTime(700)
@@ -141,9 +143,15 @@ def gameplay(p):
               throw Error([id,option,drawn,suppressed,visibleBefore,mark?.visible,gun.ads].join('/'))
             results.push([id,option,!!visibleBefore])
           }
+          if(['vx9','tr9','kx4','rk9','sg12'].includes(id)){
+            g.matchKit.clear[0]=true
+            drawn=suppressed=0;g.render()
+            if(drawn||suppressed||!g.scopes.hideModel(id))throw Error('Gun should be hidden '+id)
+          }
           aim(false);advanceTime(510)
         }
       }finally{
+        g.matchKit=initialKit
         gun.render=direct;blur.render=post;g._drawScopeCross=draw;g.settings.gfx.adsBlur=starting
       }
       return results

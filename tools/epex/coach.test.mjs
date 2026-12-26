@@ -97,7 +97,8 @@ test('backwards corrections counted once per movement, never across an occlusion
   assert.equal(r.report().reverse,4)
   assert.equal(r.report().parts.length,2)
   assert.equal(r.report().streak,1)
-  assert.ok(advice(r.report()).includes('反向修正'))
+  // A correction which stays on target is not a tracking error.
+  assert.ok(advice(r.report()).includes('跟得很稳'))
   for(let i=0;i<6;i++)r.sample(1/60,1,'test','ar77',i*rad,0,0,true,0)
   r.cut()
   assert.equal(r.report().parts.length,2)

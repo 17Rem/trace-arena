@@ -1,5 +1,6 @@
 """Check hip/ADS feedback and the respawn strip without touching the OS cursor."""
 import argparse
+from base64 import b64encode
 import json
 from lab import ROOT, fresh, play, ready, event, snapshot
 
@@ -84,6 +85,23 @@ def native(p,out):
     ready(p)
     assert p.evaluate('__rangeGame.dotHex')==0x04ff69
     play(p,'polar',0)
+    # The clean first-person sight lives above WebGL. Test the actual page
+    # composite, then explicitly enable the 3D path for readPixels below.
+    event(p,True,2)
+    p.wait_for_function("__rangeGame.gun.ads===1 && __rangeGame.scopes.hideModel('vx9')")
+    p.wait_for_selector('#fitted-mark circle:visible')
+    png=p.screenshot(clip=dict(x=636,y=356,width=8,height=8),type='png')
+    pixels=p.evaluate("""async src=>{
+      const img=new Image()
+      img.src=src;await img.decode()
+      const ctx=document.createElement('canvas').getContext('2d')
+      ctx.drawImage(img,0,0)
+      return Array.from(ctx.getImageData(3,3,2,2).data)
+    }""",'data:image/png;base64,'+b64encode(png).decode())
+    assert all(pixels[i+1]>max(pixels[i],pixels[i+2])+35 for i in range(0,16,4)),pixels
+    event(p,False,2)
+    p.wait_for_function('__rangeGame.gun.ads===0')
+    print('Gun-free sight shows the configured green dot in the page composite.')
     samples=p.evaluate("""()=>{
       const g=__rangeGame,a=g.gun,results=[],gfx=g.settings.gfx,initial=gfx.adsBlur
       const aim=down=>g.canvas.dispatchEvent(new MouseEvent(down?'mousedown':'mouseup',{bubbles:true,button:2}))
@@ -91,6 +109,7 @@ def native(p,out):
       try {
         for(const id of Object.keys(g._capacity).filter(id=>id!=='kn')){
           g.activeSlot=0;g.slots=[id,id==='vx9'?'kx4':'vx9']
+          g.matchKit={guns:g.slots,clear:[false,false],optics:['native','native']}
           g.setWeapon(id,true);g.resetAmmo();g.feel.reset()
           advanceTime(720);aim(true);advanceTime(600)
           const m=a.guns[id].userData.dot

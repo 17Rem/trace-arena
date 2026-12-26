@@ -11,7 +11,7 @@ from verify_phone import size, hit, tap, Hands
 from lab import test_site
 
 @contextmanager
-def session(channel,mobile=False,public=False):
+def session(channel,mobile=False,public=False,*,source=None):
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True,channel=channel,args=['--enable-unsafe-swiftshader','--mute-audio'])
         cfg=pw.devices['iPhone 13' if channel=='chrome' else 'Pixel 5'].copy() if mobile else {}
@@ -29,7 +29,7 @@ def session(channel,mobile=False,public=False):
         p.on('websocket',lambda _:errors.append('websocket'))
         try:
             assert not ctx.cookies()
-            response=p.goto(test_site() if public else STANDALONE.as_uri()+'?test=1&nolock=1',
+            response=p.goto(test_site() if public else (source or STANDALONE).resolve().as_uri()+'?test=1&nolock=1',
                             wait_until='domcontentloaded',timeout=60000)
             assert response.ok and not response.request.redirected_from
             if public:assert sha256(response.body()).digest()==sha256(STANDALONE.read_bytes()).digest()

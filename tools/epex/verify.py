@@ -13,7 +13,7 @@ root = Path(__file__).resolve().parents[2]
 args = argparse.ArgumentParser()
 args.add_argument('--channel', choices=('chrome', 'msedge', 'chromium'), default='chrome')
 args.add_argument('--release', action='store_true', help='Validate and run the packaged download')
-args.add_argument('--live', choices=('ffa', 'tdm'), help='Let the local bots finish in real time')
+args.add_argument('--live', choices=('ffa', 'tdm', 'duel'), help='Let the local bots finish in real time')
 args.add_argument('--field', choices=('quay','court','polar','ridge','arena','forts'), help='Map for a live round')
 opts = args.parse_args()
 out = root / 'output' / ('epex-qa-' + opts.channel + ('-' + opts.live if opts.live else ''))
@@ -43,8 +43,10 @@ def live(p, mode):
     snap(p, 'final')
     (out / 'match.json').write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding='utf8')
     p.click('#local-replay')
+    if mode=='duel':assert p.is_visible('#single-guns') and not p.is_visible('#kit-weapons')
     p.click('#kit-deploy')
     fire(p)
+    assert current(p)['mode']==mode
     assert p.evaluate("__rangeGame.loadLocalProfile().matches") == 1
 
 def snap(p, name):

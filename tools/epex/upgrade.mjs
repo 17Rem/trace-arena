@@ -142,7 +142,7 @@ export function upgradeModule(path,source,replace,splice) {
   patch('        if (nearEnemy < 14) continue;', '        if (nearEnemy < 14 || nearMate < 3) continue;')
   patch('      for (const o of enemies) d = Math.min(d, Math.hypot(o.pos.x - x, o.pos.z - z));',
      '      for (const o of others) d = Math.min(d, Math.hypot(o.pos.x - x, o.pos.z - z));')
-  source = "import {hipVertical,scopeVertical,mouseRadians,clearStow,selectMagazine,tickMagazines,rewardArmor} from 'epex-extra/combat.mjs';\n"+source
+  source = "import {hipVertical,scopeVertical,mouseRadians,counterRecoil,clearStow,selectMagazine,tickMagazines,rewardArmor} from 'epex-extra/combat.mjs';\n"+source
   patch('const APEX_SENS_MUL = 0.55;', 'const MAG_CAPACITY = Object.fromEntries(Object.entries(WEAPONS).map(([id,w]) => [id, w.mag]));')
   patch('this._adaptiveResolution = new AdaptiveResolution();', 'this._capacity = MAG_CAPACITY;\n    this._adaptiveResolution = new AdaptiveResolution();')
   // Don't reinterpret saved Apex settings as OW settings. Leave binds, volume,
@@ -174,6 +174,8 @@ export function upgradeModule(path,source,replace,splice) {
     return hipVertical(this.settings.fov);
   }
   adsFovOf(w) {
+    const alternate=this.scopes?.fov(w?.id);
+    if(alternate!=null)return alternate;
     if(w?.unityOptic)return this.hipVertical();
     return scopeVertical(this.hipVertical(), ADS_FOV_TIERS[w?.kind], w?.adsFovScale);
   }
@@ -189,11 +191,11 @@ export function upgradeModule(path,source,replace,splice) {
     'const sprintFov = this.hipVertical();')
   patch('const scale = this.settings.sens * APEX_SENS_MUL * this.lookZoomGain(this.settings.adsSens);\n      const gain = SENS_BASE * scale;',
     'const gain = mouseRadians(this.settings.sens) * this.lookZoomGain(this.settings.adsSens);')
-  // Keep recoil, muzzle movement and bullet spread. Reduce visual jitter that
-  // does not follow the actual shot direction, particularly when sighted.
+  // Preserve the ballistic kick. At full zoom a decorative oscillation would
+  // make the rendered reticle disagree with the view used to sample shots.
   patch('const cs = Math.min(1, this.feel.camShake) * this.feel.camShakeEnv;',
-    'const cs = Math.min(1, this.feel.camShake) * this.feel.camShakeEnv * (0.37 - 0.20 * this.gun.ads);')
-  patch('shake: this.feel.shake,\n        time:', 'shake: this.feel.shake * 0.48,\n        time:')
+    'const cs = Math.min(1, this.feel.camShake) * this.feel.camShakeEnv * 0.37 * (1 - this.gun.ads);')
+  patch('shake: this.feel.shake,\n        time:', 'shake: this.feel.shake * 0.48 * (1 - this.gun.ads),\n        time:')
   patch('this.hud.flashWhite(0.16);\n    this.hud.banner(', 'this.hud.flashWhite(0.065);\n    this.hud.banner(')
   patch('this._slotMagSave = {};','this._slotMagSave = {};\n    clearStow(this);')
   patch('  startReload() {', '  startReload() {\n    if (!this.player.alive || this._crHeld || this._queuedWeaponSwitch) return;')

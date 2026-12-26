@@ -5,10 +5,10 @@ import {revolverSpec} from './arsenal.mjs'
 // X is lateral. The muzzle faces -Z, and the camera sees the near end (+Z)
 // and the port side. These local drawing units are scaled once into gun space.
 const u=.001, halfPi=Math.PI/2
-import {palettes} from './weapon-profiles.js'
+import {palettes,duelPalettes} from './weapon-profiles.js'
 
-function paint(id,M) {
-  const [shell,guard,trim,pilot]=palettes[id]
+function paint(id,M,duel) {
+  const [shell,guard,trim,pilot]=(duel?duelPalettes:palettes)[id]
   function set(m,color,roughness,metalness) {
     m.color.setHex(color)
     m.roughness=roughness
@@ -32,8 +32,8 @@ function paint(id,M) {
       shell:plate,trim:trimMat,light:M.accMat}
 }
 
-function studio(id,g,M,api) {
-  const colors=paint(id,M)
+function studio(id,g,M,api,duel) {
+  const colors=paint(id,M,duel)
   function parts(parent) {
     function place(mesh,x,y,z) {
       mesh.position.set(x*u,y*u,z*u)
@@ -89,7 +89,7 @@ function studio(id,g,M,api) {
     part.obj.userData.magGeo=main
     part.obj.userData.baseRotX=part.obj.rotation.x
   }
-  return {id,g,M,api,...colors,...root,parts,moving,setMag,setHandle}
+  return {id,g,M,api,duel,...colors,...root,parts,moving,setMag,setHandle}
 }
 
 // Common visual language. Socket heads, a tiny two-stripe registration mark,
@@ -209,48 +209,63 @@ function rain(k) {
   tube(14,45,steel,0,6,-302)
   brake(k,-360,6,18,47)
   rail(k,44,-90,249)
-  k.api.addReflexSight(k.g,k.M,.046,{z:-.024,scale:.94})
+  projector(k,46,-24,186)
   // Rear catch and recessed latch remain visible in hip fire.
   block(44,10,35,shell,0,35,91,2.2)
 }
 
-// 长河 · a suspended transverse drum and a sea-green carry bridge.
-function river(k) {
+// A split projector is bolted into the rail. The upper mark is a virtual
+// image, leaving the space between the target and the receiver transparent.
+function projector(k,y,z,aimY){
+  const {block,tube,body,dark,trim,light}=k
+  block(39,5,40,dark,0,y+1,z,1)
+  for(const s of [-1,1]){
+    block(8,13,32,body,s*17,y+6,z,1).rotation.z=-s*.29
+    block(4,2,21,light,s*18,y+12,z)
+    block(7,3,3,trim,s*18,y+9,z+16)
+    tube(2.6,5,dark,s*21,y+5,z-6,'x',8)
+  }
+  pointOfAim(k,aimY,z)
+}
+
+// 电冲 · compact split heat sinks, two charge rails and a removable cell.
+function ion(k) {
   const {block,form,tube,shell,body,dark,black,steel,trim,light}=k
-  form(body,52,[-246,31,-190,37,94,37,147,18,150,-17,104,-29,21,-27,-63,-47,-180,-47,-216,-7,-242,-2])
-  form(shell,55,[-233,33,-217,41,50,41,64,28,-162,27,-187,15,-230,15])
-  form(dark,56,[-208,6,-179,14,-118,14,-77,-10,-67,-38,-177,-38])
-  block(51,17,102,black,0,-37,-120,4)
-  block(56,7,113,trim,0,2,-67,1)
-  block(56,4,73,light,0,27,-74)
-  for(let i=0;i<6;i++)tube(4.2,57,black,0,32,-211+13*i,'x',10)
-  sockets(k,28,[105,13],[78,-10],[-219,24],[-161,-14])
+  form(body,49,[-244,21,-223,33,92,36,134,20,139,-17,104,-29,14,-28,-64,-40,-112,-40,-149,-26,-222,-23,-244,-6])
+  form(shell,53,[-232,32,-215,40,61,40,73,30,58,22,-134,22,-161,10,-224,10])
+  form(dark,52,[-233,0,-153,0,-124,-14,-137,-34,-221,-29])
+  form(steel,56,[-121,14,-67,14,-34,-17,-42,-39,-129,-39,-136,-25])
+  for(const s of [-1,1]){
+    block(10,32,107,black,26*s,8,-191,3)
+    block(5,8,104,light,31*s,11,-191,1)
+    for(let i=0;i<6;i++)block(6,37,7,shell,33*s,8,-230+i*16,1).rotation.x=-.28
+    block(4,9,67,trim,s*27,25,-65,1)
+    block(5,4,57,light,s*26,4,15)
+    for(let i=0;i<3;i++)block(4,13,4,black,27*s,30,-19+i*12).rotation.x=.42
+  }
+  sockets(k,27,[105,13],[78,-10],[-113,25],[-59,-20])
   port(k,28,13,38,52)
   grip(k,90,-25,97)
-  stock(k,118,297,103,'solid')
-  // The rotating cartridge cell and its rack travel with the support hand.
-  const a=k.moving(0,-91,-122)
-  const drum=a.tube(57,83,dark,0,0,0,'x',32)
-  for(const s of [-1,1]) {
-    a.tube(56,7,body,s*40,0,0,'x',32)
-    a.tube(50,5,shell,s*45,0,0,'x',32)
-    a.tube(44,3,black,s*48,0,0,'x',32)
-    a.tube(30,4,body,s*49,0,0,'x',24)
-    a.tube(15,5,trim,s*51,0,0,'x',12)
-    a.tube(8,6,black,s*52,0,0,'x',8)
+  stock(k,118,265,103,'wire')
+  const cell=k.moving(0,-86,-89)
+  const pack=cell.block(39,108,56,black,0,0,0,6)
+  cell.block(44,70,60,dark,0,-3,0,4)
+  for(const s of [-1,1]){
+    cell.block(4,58,27,shell,s*22,-5,0,1)
+    cell.block(3,48,17,light,s*24,-5,0,1)
+    for(let i=0;i<4;i++)cell.block(4,3,18,body,s*24,-23+12*i,0)
   }
-  for(let i=0;i<22;i++){
-    const r=2*Math.PI*i/22
-    a.block(100,9,5,i%5===0?trim:steel,0,37*Math.cos(r),37*Math.sin(r)).rotation.x=r
-    a.block(70,3,6,black,0,57*Math.cos(r),57*Math.sin(r)).rotation.x=r
-  }
-  k.setMag(a,drum)
+  cell.block(43,5,59,trim,0,-40,0,1)
+  cell.block(47,15,64,body,0,-51,0,3)
+  k.setMag(cell,pack)
   tube(16,42,steel,0,20,-249)
+  tube(18,6,light,0,20,-263)
   brake(k,-300,20,21,41)
   rail(k,44,-22,119)
-  k.api.addTubeSight(k.g,k.M,.046,{z:-.03,r:.018,len:.055})
+  projector(k,46,-30,192)
   block(36,10,41,dark,0,40,74,2)
   for(let i=0;i<3;i++)block(24,3,4,i===0?light:trim,0,46,61+10*i)
+  k.g.userData.energy={lamp:light,pulse:0}
 }
 
 // 止水 · long, light forward cage and a separate blue suspension spine.
@@ -280,7 +295,15 @@ function still(k) {
   stock(k,112,312,106)
   brake(k,-624,6,23,50)
   rail(k,42,-81,324)
-  k.api.addTubeSight(k.g,k.M,.044,{z:-.019,r:.019,len:.085})
+  if(k.duel){
+    for(const s of [-1,1]){
+      block(5,18,113,body,27*s,9,-193,1)
+      block(3,4,83,light,30*s,13,-202)
+      for(let i=0;i<3;i++)block(3,12,5,trim,30*s,7,-170+i*10).rotation.x=.45
+    }
+    block(35,13,39,dark,0,45,-19,2)
+    pointOfAim(k,219,-19)
+  }else projector(k,44,-19,219)
   block(34,6,25,trim,0,40,89,1.7)
   block(18,3,12,black,0,44,87)
 }
@@ -314,14 +337,71 @@ function legion(k) {
   stock(k,132,296,107,'solid')
   brake(k,-325,8,21,59)
   rail(k,40,-13,138)
-  k.api.addReflexSight(k.g,k.M,.043,{z:-.007,scale:1.14})
+  projector(k,43,-7,180)
   block(49,11,46,shell,0,32,78,2)
   for(let i=0;i<3;i++)block(37,4,4,black,0,38,64+i*8)
 }
 
+// 白桦 · a low tubular magazine, inlaid stock and moving finger loop.
+// The tube jacket and brass bands follow the bore. The lever is a separate
+// group so the mechanism can cycle without rotating the camera or the sight.
+function birch(k){
+  const {block,form,tube,ring,dark,black,steel,light,body,shell,trim}=k
+  tube(12.5,397,body,0,8,-256,'z',16)
+  tube(9.5,326,steel,0,-15,-236,'z',16)
+  for(const z of [-401,-312,-126]){
+    form(body,34,[-8,17,8,17,8,-27,-8,-27],0,0,z)
+    tube(14.5,15,trim,0,8,z)
+    tube(11,16,trim,0,-15,z)
+  }
+  brake(k,-470,8,15,32)
+  tube(10.5,6,black,0,-15,-407)
+  block(5,9,11,dark,0,24,-425,1.1)
+  block(2,5,3,light,0,27,-420)
+  form(dark,44,[-314,3,-285,9,-78,10,-77,-28,-121,-34,-277,-32,-314,-18])
+  form(shell,47,[-302,4,-91,5,-91,-18,-122,-29,-277,-28,-302,-13])
+  form(body,49,[-289,-6,-107,-6,-122,-12,-266,-14],0,0,0,.6)
+  for(let i=0;i<6;i++)block(45,5,4,trim,0,-30,-259+i*20).rotation.x=-.24
+  form(body,51,[-107,18,-96,31,118,32,149,7,124,-22,68,-35,-88,-31,-107,-18])
+  form(trim,52,[-99,13,-81,22,85,21,119,4,93,-17,-76,-22,-99,-14])
+  form(dark,54,[-55,12,50,12,67,-2,55,-13,-48,-13,-59,-5],0,0,0,.75)
+  form(steel,55,[-52,8,48,8,57,-1,51,-8,-45,-8,-54,-3],0,0,0,.5)
+  block(57,4,68,body,0,-4,-6)
+  for(let i=0;i<3;i++)block(55,9,4,i?body:light,0,1,-85+i*7).rotation.x=-.3
+  sockets(k,27,[110,0],[85,7],[76,-8],[-73,-13])
+  form(body,43,[98,10,184,-4,208,14,295,5,310,-84,288,-89,185,-43,95,-24])
+  form(shell,46,[130,0,193,-12,211,6,290,1,300,-74,285,-79,183,-36,134,-24])
+  form(trim,48,[193,-23,292,-60,291,-66,193,-28],0,0,0,.5)
+  block(50,101,15,black,0,-39,305,3).rotation.x=-.1
+  block(50,98,4,trim,0,-39,298).rotation.x=-.1
+  sockets(k,24,[274,-23],[266,-58],[212,-18])
+  const loop=k.moving(0,-29,6)
+  const geo=k.api.cachedGeo('birch-loop',()=>{
+    const shape=[[0,1],[37,-1],[93,-21],[135,-34],[163,-45],[172,-68],[153,-82],
+      [80,-78],[34,-65],[22,-42],[-5,-37],[-9,-14]]
+    const curve=new THREE.CatmullRomCurve3(shape.map(([z,y])=>new THREE.Vector3(0,y*u,z*u)),true)
+    return new THREE.TubeGeometry(curve,72,.0052,9,true)
+  })
+  loop.obj.add(new THREE.Mesh(geo,trim))
+  loop.block(13,10,63,black,0,-79,123,2).rotation.x=.05
+  loop.block(11,44,7,body,0,-27,35,1.5).rotation.x=-.27
+  tube(7,54,steel,0,-25,10,'x',14)
+  tube(4,56,black,0,-25,10,'x',8)
+  const breech=k.moving(0,24,63)
+  breech.block(41,15,95,dark,0,0,0,2)
+  breech.block(43,9,22,trim,0,4,26,1)
+  for(let i=0;i<3;i++)breech.block(45,5,3,black,0,6,19+7*i)
+  k.g.userData.lever={pivot:loop.obj,breech:breech.obj,elapsed:1}
+  k.g.userData.ejectLocal=new THREE.Vector3(.026,.012,.048)
+  rail(k,34,-16,99)
+  projector(k,38,-3,180)
+  ring(10,1.1,steel,0,8,-470)
+}
+
 // 点墨 · split silver barrel jacket, indexed brass cylinder and open reflex sight.
-const chambers=revolverSpec.mag, drumStep=2*Math.PI/chambers
-function ink(k) {
+const chambers=revolverSpec.mag
+function ink(k,spec) {
+  const chambers=spec.mag,drumStep=2*Math.PI/chambers
   const {block,form,tube,shell,body,black,steel,trim,dark,light}=k
   // Offset hulls leave space for the swinging drum.
   form(body,39,[-202,32,-195,40,45,40,53,32,47,26,3,24,-1,32,-63,32,-70,7,-207,7])
@@ -370,7 +450,16 @@ function ink(k) {
   loader.tube(17,4,trim,0,0,28,'z',12)
   load.visible=false
   k.g.userData.revolver={pivot,axis,rounds,load,hammer:hammer.obj,elapsed:1,index:0,prev:0,chambers}
-  openReflex(k)
+  if(k.duel){
+    // A short notch instead of the standard pistol's optic for hip fire.
+    for(const side of [-1,1]){
+      block(7,8,16,steel,side*10,43,31,1)
+      block(3,2,4,light,side*10,45,39)
+    }
+    block(4,8,15,dark,0,43,-179,1)
+    block(3,4,3,light,0,44,-171)
+    pointOfAim(k,65,30)
+  }else openReflex(k)
 }
 
 function openReflex(k) {
@@ -404,6 +493,10 @@ function openReflex(k) {
     for(let i=0;i<3;i++)block(2.5,2.5,1,steel,s*(15+i*3.5),48,z+24)
     for(let i=0;i<4;i++)block(4,4,3,steel,s*20,37,-21+i*9)
   }
+  pointOfAim(k,y,z)
+}
+
+function pointOfAim(k,y,z) {
   const anchor=new THREE.Sprite(new THREE.SpriteMaterial({
     map:k.api.DOT_TEX,transparent:true,opacity:0,depthTest:false,depthWrite:false}))
   anchor.position.set(0,y*u,z*u)
@@ -418,7 +511,7 @@ function openReflex(k) {
 
 export function indexDrum(gun){
   const d=gun.userData.revolver
-  d.index=(d.index+1)%chambers
+  d.index=(d.index+1)%d.chambers
   d.elapsed=0
 }
 
@@ -427,7 +520,7 @@ function cycleDrum(data,view,dt) {
   const d=data.revolver
   const t=view.reloadT||0
   d.elapsed+=dt
-  d.axis.rotation.z=(d.index-1+smooth(d.elapsed/.108))*drumStep
+  d.axis.rotation.z=(d.index-1+smooth(d.elapsed/.108))*2*Math.PI/d.chambers
   d.hammer.rotation.x=.57*Math.sin(Math.min(1,d.elapsed/.138)*Math.PI)
   if(!t&&!d.prev)return
   if(d.prev<.17&&t>=.17)view.onMechanical?.('magOut')
@@ -495,7 +588,7 @@ function thunder(k) {
   sockets(k,30,[97,5],[78,-16],[-110,21])
   k.g.userData.ejectLocal=new THREE.Vector3(.029,.006,.046)
   rail(k,46,1,178)
-  k.api.addReflexSight(k.g,k.M,.048,{z:-.047,scale:1.06})
+  projector(k,48,-47,226)
   block(49,18,24,shell,0,22,107,2).rotation.x=.53
 }
 
@@ -601,6 +694,18 @@ function moon(k) {
   stock(k,127,334,119)
   grip(k,104,-34,110)
   magazine(k,-46,-70,93,44,90,.03)
+  if(k.duel){
+    for(const side of [-1,1]){
+      block(12,21,214,body,21*side,8,-448,3)
+      block(6,6,188,light,27*side,10,-451,1)
+      block(8,4,125,trim,24*side,18,-449)
+      for(let n=0;n<4;n++)block(9,22,6,steel,25*side,8,-533+n*15).rotation.x=.41
+    }
+    port(k,30,12,19,60)
+    rail(k,39,-62,206)
+    glass(k,false)
+    return
+  }
   // The knob remains a separate child for hand IK during the bolt cycle.
   const handle=k.moving(0,24,50)
   handle.tube(4.6,k.api.BOLT_KNOB_X/u,steel,-20,0,0,'x',12)
@@ -672,6 +777,14 @@ export function cycleParts(model,view,dt,rounds) {
   const data=model.userData
   if(data.display)readout(data.display,rounds)
   if(data.revolver)cycleDrum(data,view,dt)
+  if(data.lever){
+    const l=data.lever
+    l.elapsed+=dt
+    const phase=Math.min(1,Math.max(0,(l.elapsed-.021)/.20))
+    const lift=Math.sin(phase*Math.PI)**2
+    l.pivot.rotation.x=lift*.73
+    l.breech.position.z=.063+lift*.035
+  }
   if(data.energy){
     const cell=data.energy
     cell.pulse=Math.max(view.kick||0,cell.pulse-dt*1.9,0)
@@ -680,10 +793,11 @@ export function cycleParts(model,view,dt,rounds) {
   }
 }
 
-const models={vx9:rain,tr9:river,kx4:still,rk9:legion,p9:ink,sg12:thunder,sr50:moon,cr7:ghost}
+const models={vx9:rain,tr9:ion,kx4:still,rk9:legion,p9:ink,sg12:thunder,sr50:moon,cr7:ghost}
 export function buildArms(id,group,materials,spec,api) {
-  const k=studio(id,group,materials,api)
-  models[id](k)
+  const k=studio(id,group,materials,api,spec.duel)
+  const build=spec.duel&&id==='rk9'?birch:models[id]
+  build(k,spec)
   mountDisplay(k,spec)
   groupSurfaces(k)
   group.name=spec.name
@@ -777,6 +891,6 @@ function mountDisplay(k,spec){
   face.position.set(0,(y-(bars?2:4.2)*Math.sin(tilt))*u,(z+(bars?2:4.2)*Math.cos(tilt))*u)
   face.rotation.x=tilt
   k.g.add(face)
-  const d=k.g.userData.display={face,bars,capacity:spec.mag,color:palettes[k.id][3]}
+  const d=k.g.userData.display={face,bars:bars&&!k.duel,capacity:spec.mag,color:(k.duel?duelPalettes:palettes)[k.id][3]}
   readout(d,spec.mag)
 }

@@ -161,6 +161,36 @@ def match_review(p):
     report=p.evaluate(stat)
     assert report['part']==3 and report['source']=='live'
     assert report['time']==tracked['time'] and p.is_visible('#trace-motion')
+    clock=p.evaluate('__rangeGame.roundTime')
+    p.click('#review-worst')
+    assert p.locator('#review-event').get_attribute('data-off')=='true'
+    jump=int(p.input_value('#review-cursor'))
+    p.locator('#review-cursor').press('Home')
+    assert p.input_value('#review-cursor')=='0'
+    p.click('#review-play')
+    p.wait_for_function("Number(document.getElementById('review-cursor').value)>4")
+    p.click('#review-play')
+    assert p.locator('#review-play').inner_text()=='播放'
+    box=p.locator('#trace-motion').bounding_box()
+    p.mouse.click(box['x']+box['width']*.94,box['y']+box['height']*.44)
+    assert int(p.input_value('#review-cursor'))>int(p.locator('#review-cursor').get_attribute('max'))*.84
+    p.click('#review-worst')
+    assert int(p.input_value('#review-cursor'))==jump
+    p.click('#review-speed')
+    assert p.locator('#review-speed').get_attribute('aria-pressed')=='true'
+    save(p,'speeds')
+    for w,h in [(844,390),(568,320),(390,844),(1280,720)]:
+        p.set_viewport_size({'width':w,'height':h})
+        p.wait_for_timeout(115)
+        assert p.evaluate("""()=>{const el=document.querySelector('#review-playbar')
+              return el.scrollWidth<=el.clientWidth+1 && [...el.children].every(b=>b.scrollWidth<=b.clientWidth+1)}"""),(w,h)
+        if w==568:save(p,'speeds-phone')
+    p.click('#review-speed')
+    assert int(p.input_value('#review-cursor'))==jump
+    p.click('#review-explain')
+    assert p.is_visible('#review-method') and p.locator('#review-explain').get_attribute('aria-expanded')=='true'
+    p.click('#review-explain')
+    assert p.is_hidden('#review-method') and p.evaluate('__rangeGame.roundTime')==clock
     p.click('#review-prev')
     assert p.evaluate(stat)['part']==2
     p.click('#review-prev')
@@ -188,6 +218,9 @@ def match_review(p):
     save(p,'history')
     p.click('#past-review')
     assert p.evaluate(stat)=={**report,'source':'past'}
+    assert p.is_visible('#review-speed')
+    p.click('#review-speed')
+    assert p.locator('#review-speed').get_attribute('aria-pressed')=='true'
     p.click('#review-close')
     assert p.is_visible('#news-pop')
     p.click('#news-ok')
@@ -242,7 +275,15 @@ def numeric_fields(p):
       }
       return [rows.length,bad]
     }""")
-    assert n==31 and not mismatches,(n,mismatches)
+    # Headshots share impact audio. There are 30 linked sliders and two
+    # independent, percentage-based single-weapon scope inputs.
+    assert n==30 and not mismatches,(n,mismatches)
+    for gun,val in [('sr50','44.21'),('rk9','63.33')]:
+        field=p.locator('#duel-sens-'+gun)
+        field.fill(val)
+        field.blur()
+        assert p.input_value('#single-'+gun)==val
+        assert p.evaluate('__rangeGame.deadeye.zoom.'+gun)==float(val)
     p.click('#btn-settings-close')
     print(f'All {n} numeric fields matched their sliders and game state.',flush=True)
 

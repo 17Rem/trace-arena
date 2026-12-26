@@ -39,7 +39,7 @@ RENDER="""async ({shots,head})=>{
   fire(.86,'vx9',6,1020)
   fire(1.85,'kx4',10,900,true)
   fire(3.08,'rk9',3,620)
-  fire(3.74,'tr9',8,850,true)
+  fire(3.74,'tr9',8,720,true)
   const gates=events.map(({t,weapon,finish,shield,broke})=>ctx.suspend(t).then(()=>{
     if(shots)kit.shot(weapon,kit.localVolume)
     kit.hit(head,shield,broke)

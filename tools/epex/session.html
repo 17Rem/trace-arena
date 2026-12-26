@@ -4,26 +4,45 @@
       <div><div class="trace-kicker"><span></span> TRACKING REPORT</div><h2 id="review-title">跟枪复盘</h2></div>
       <p id="review-context"></p>
     </header>
-    <div class="review-total"><strong id="review-duration"></strong><span>开镜或开火时，统计准星附近可见的敌人</span></div>
     <dl id="review-stats">
-      <div><dt>跟枪率</dt><dd id="review-percent"></dd></div>
-      <div><dt>最长连续</dt><dd id="review-streak"></dd></div>
-      <div><dt>平均偏差</dt><dd id="review-error"></dd></div>
-      <div><dt>反向修正</dt><dd id="review-reverse"></dd></div>
+      <div><dt>准星在目标上</dt><dd id="review-percent"></dd><small id="review-duration"></small></div>
+      <div><dt>实际命中率</dt><dd id="review-accuracy"></dd><small id="review-hits"></small></div>
+      <div><dt>最长连续跟住</dt><dd id="review-streak"></dd><small id="review-steady"></small></div>
+      <div><dt>换向后平均跟回</dt><dd id="review-back"></dd><small id="review-turns"></small></div>
     </dl>
+    <div id="review-advice"><b id="review-focus"></b><p id="review-drill"></p></div>
     <div id="review-plot" hidden>
       <div class="review-segments">
         <button id="review-prev" aria-label="上一段"><i data-icon="arrow"></i></button>
         <span id="review-target"></span>
         <button id="review-next" aria-label="下一段"><i data-icon="arrow"></i></button>
       </div>
-      <div class="trace-legend"><span id="review-period"></span><span>目标</span><span id="review-input">鼠标</span></div>
-      <canvas id="trace-motion" width="1200" height="216" aria-label="横向转速对比。中线上方为向右，下方为向左，虚线为目标，实线为瞄准输入。"></canvas>
+      <div class="review-stage">
+        <div class="review-frames">
+          <canvas id="trace-motion" width="1200" height="245" aria-label="左侧是准星相对目标的位置。右侧是时间线，绿色代表准星在目标上，橙色代表脱靶。"></canvas>
+          <input id="review-cursor" type="range" min="0" max="1" step="1" value="0" aria-label="拖动查看准星位置">
+        </div>
+        <div id="review-playbar">
+          <button id="review-play">播放</button>
+          <span id="review-position"></span>
+          <span id="review-event"></span>
+          <button id="review-speed" aria-pressed="false">对比速度</button>
+          <button id="review-worst">看最长脱靶</button>
+        </div>
+      </div>
     </div>
-    <p id="review-advice"></p>
+    <div id="review-empty" hidden></div>
     <footer class="panel-actions">
-      <small>跟枪率按准星落在敌人身上的时间计算。</small>
+      <button id="review-explain" aria-expanded="false" aria-controls="review-method">怎么算的？</button>
+      <small id="review-caption">跟枪计时只看开镜或开火时，准星附近可见的敌人。</small>
       <button class="arena-cta" id="review-close">返回战绩</button>
     </footer>
+    <section id="review-method" hidden>
+      <p><b>准星在目标上</b>　开镜或开火时，按准星射线是否穿过可见敌人的身体或头部计时。换人、换弹、遮挡或松开瞄准与开火会结束片段。</p>
+      <p><b>实际命中率</b>　整局命中的射击次数除以开火次数。霰弹按一枪算，持续光束按一次发射算。腰射散布和开火时机都会影响结果。</p>
+      <p><b>换向与跟回</b>　横移按目标相对你的方向判断，包含你自己的走位。只看换向前已跟住的片段。换向后 180 毫秒内累计脱靶达到 35 毫秒算跟丢，回来后连续跟住 100 毫秒算跟回。平均用时从换向算到重新跟住的第一帧，未跟回的次数单独统计。</p>
+      <p><b>对比速度</b>　青线是你转动视角的水平速度，不含枪械后坐力。金色虚线是要跟上对手所需的速度，包含你自己走位的影响。两条线同向、相近时跟得最稳。追上后若青线反复穿过金线，试着减少左右补拉。</p>
+      <p><b>回放</b>　保留最近 12 段，每段至少 0.2 秒，最多回看末尾 8 秒。每 50 毫秒显示一次准星位置，横移跟住率只看同向移动超过 0.22 秒后仍在横移的时间。图中的目标是位置示意。统计使用实际命中区域和每帧时长。</p>
+    </section>
   </section>
 </dialog>

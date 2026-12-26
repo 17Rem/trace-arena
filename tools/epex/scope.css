@@ -1,0 +1,80 @@
+.kit-carry [data-slot] span{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:.78em;text-align:left}
+.kit-carry [data-slot] b{grid-row:2/3}
+.kit-carry [data-slot] small{grid-area:1/2/3/3;border-left:1px solid #b8dfea38;padding-left:.8em;font-size:1em!important;color:#c8ddef}
+#kit-scopes{display:flex;gap:.42em}
+#kit-scopes [data-scope]{display:flex;align-items:center;justify-content:center;gap:.4em;padding:.68em .2em;min-width:0;flex:1;white-space:nowrap;font-size:.91em!important}
+#kit-scopes svg{color:var(--orange);height:1.37em;width:1.37em}
+#kit-scopes strong{margin-right:.26em;font-family:var(--font);font-weight:800}
+#kit-scopes strong:empty{display:none}
+#kit-scopes button[aria-pressed=true] svg{color:var(--mint)}
+#kit-scopes:has(:nth-child(8)) button{flex-direction:column;padding:.51em .05em;gap:.2em}
+#kit-zoom{margin-right:auto}
+#kit-clear-label:not([hidden]){display:flex;gap:.42em;align-items:center;color:#c4dbeb;font-size:.88em;cursor:pointer;white-space:nowrap}
+#kit-clear{margin:0;width:1.15em;height:1.15em;accent-color:var(--mint);cursor:pointer}
+@media(max-width:539px){
+ #armory .kit-glass{flex-wrap:wrap;gap:.42em}
+ #kit-zoom{order:2;width:100%}
+}
+#fitted-mark{position:absolute;pointer-events:none;inset:0}
+#fitted-mark svg{position:absolute;left:0;top:0;transform:translate(-50%,-50%);overflow:visible;filter:drop-shadow(0 0 1px #0009)}
+.crosshair:not(.ads) #fitted-mark,.crosshair.reloading #fitted-mark{display:none}
+#scope-switch{
+  position:absolute;bottom:7%;left:61%;color:#d6e5ee;padding:.4em .78em;
+  background:#061628bf;border:1px solid #b6d7ed42;border-radius:.5em;
+  pointer-events:none;font:700 clamp(11px,1.65vh,18px)/1.15 var(--font);letter-spacing:.045em
+}
+.touch-mode #scope-switch{pointer-events:auto;touch-action:none;padding:.78em 1.05em;bottom:auto;top:25%;left:66%;transform:translate(-50%,-50%);font-size:13px;z-index:47}
+#armory .kit-page{padding:1.1em 1.75em}
+#armory .kit-label{margin:.78em 0 .46em}
+#armory .panel-actions{margin-top:.94em;padding-top:.95em}
+#armory .kit-carry{margin-top:.93em}
+@media(max-height:760px) and (min-width:540px){
+  #armory .kit-page{padding:.9em 1.5em}
+  #armory .kit-label{margin:.6em 0 .36em}
+  #armory .kit-carry{margin-top:.64em}
+  #armory .kit-carry [data-slot]{height:4.7em}
+  #armory #kit-weapons button{height:4.27em}
+  #armory .panel-actions{margin-top:.72em;padding-top:.7em}
+}
+@media(max-height:580px) and (min-width:540px){
+  #armory .kit-page{padding:.55em 1em}
+  #armory .kit-carry{margin-top:.35em}
+  #armory .kit-carry [data-slot]{height:3.7em}
+  #armory .kit-label{margin:.38em 0 .2em}
+  #armory #kit-weapons button{height:3.55em}
+  #armory .panel-actions{margin-top:.48em;padding-top:.45em}
+  #kit-scopes [data-scope]{padding:.47em .06em}
+  #kit-scopes:has(:nth-child(8)) button{padding:.42em 0}
+  #kit-scopes:has(:nth-child(8)) svg{display:none}
+}
+@media(max-width:780px){
+  #kit-scopes{gap:.24em}
+  #kit-scopes [data-scope]{gap:.15em}
+  #kit-scopes:has(:nth-child(8)) svg{display:none}
+  .kit-carry [data-slot] span{column-gap:.38em}
+  .kit-carry [data-slot] small{padding-left:.44em}
+  #kit-scopes strong{margin-right:.12em}
+}
+@media(max-width:539px){
+  #kit-scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kit-carry [data-slot] span{display:block;font-size:.79em}
+  .kit-carry [data-slot] small{border:none;padding:0}
+}
+@media(max-height:416px) and (min-width:540px){
+  #armory .kit-page{padding:.44em .8em}
+  #armory .panel-head h2{font-size:1.32em}
+  #armory .kit-carry [data-slot]{height:3.2em}
+  #armory .kit-carry img{height:2.85em}
+  #armory .kit-label{margin:.25em 0 .14em}
+  #armory #kit-weapons button{height:3.04em}
+  #kit-weapons small{display:none}
+  #armory .panel-actions{margin-top:.32em;padding-top:.4em}
+  #armory #kit-tip{margin-top:.25em}
+  #kit-abilities button{padding-block:.32em}
+}
+@media(max-height:345px) and (min-width:540px){
+  #armory #kit-tip{margin-top:.12em;line-height:1.2}
+  #armory .kit-label{margin:.12em 0}
+  #armory .panel-actions{margin-top:.12em;padding-top:.24em}
+  #armory .panel-actions button{padding-block:.44em}
+}

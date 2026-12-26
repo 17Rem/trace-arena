@@ -257,15 +257,17 @@ export class TargetRig {
 
   setWeaponModel(id='vx9',animated=false,allowKnife=false) {
     const gunId=this.catalog[id]?.knife && !allowKnife?'p9':this.catalog[id]?id:'vx9'
-    if(this._botGunId===gunId)return
+    const duel=!!this.catalog[gunId]?.duel
+    if(this._botGunId===gunId&&this._duelGun===duel)return
+    this._duelGun=duel
     this._botGunId=gunId
     this.swap=animated?1:0
-    const gun=carryModel(gunId)
+    const gun=carryModel(gunId,duel)
     const pistol=gunId==='p9'
     this.blade=!!this.catalog[gunId].knife
     this.carry.geometry=gun.geometry
     this.armR.handle.set(.012,-.07,.004)
-    this.armL.handle.set(-.022,pistol?-.082:gunId==='tr9'?-.123:-.063,gun.reach)
+    this.armL.handle.set(-.022,pistol?-.082:-.063,gun.reach)
     this.muzzle.position.set(0,pistol?.015:.009,-gun.length)
     this.flash.scale.setScalar(pistol?.16:.245)
     this.flash.visible=false

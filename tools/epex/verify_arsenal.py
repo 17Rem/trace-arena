@@ -9,8 +9,8 @@ from verify_targets import session
 from verify_phone import tap, Hands, hit
 
 GUNS='vx9 tr9 kx4 rk9 p9 sg12 sr50 cr7'.split()
-NAMES='骤雨 长河 止水 破军 点墨 惊雷 望月 亡妻'.split()
-BODY=[12,13,13,16,45,128,110,120]
+NAMES='骤雨 电冲 止水 破军 点墨 惊雷 望月 亡妻'.split()
+BODY=[12,16,13,16,45,128,110,120]
 
 # Pause the live gameplay clock only inside the page. Run the actual input,
 # weapon, hit, animation and rendering code at a controlled cadence.
@@ -136,7 +136,7 @@ def shots(p,out):
         assert info['hits']==info['shots']==1 and info['heads']==0,info
         assert math.isclose(info['dmg'],expected) and info['mag']==info['display'],info
         assert info.get('damageLabel')==str(expected),info
-        assert info['ejects']==(0 if gun in ('p9','cr7') else 1),info
+        assert info['ejects']==(0 if gun in ('p9','cr7','tr9') else 1),info
         markers=info['hit']
         assert 'head' not in markers[0] and markers[1]=='rgb(255, 255, 255)',info
         rows.append(info)

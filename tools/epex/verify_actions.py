@@ -122,7 +122,9 @@ def combat(p,out):
     assert centers[1][0]-centers[0][0]>80 and all(abs(a-b)<1 for a,b in centers),centers
     snapshot(p,out,'damage-centers')
     # Use real trigger logic and body parts, including shotgun scatter and CR
-    # ticks. Fix the random spread sample to center for this timing test only.
+    # ticks. Fix random spread for this timing test. The shotgun has a fixed
+    # pattern with no central pellet. Aim the inner lower pellet into the
+    # first target, still at 48 m, so the timing check exercises a real hit.
     results=p.evaluate("""()=>{
       const g=__rangeGame,[b,other]=g.bots,P=g.player, samples=[]
       let tm=performance.now()
@@ -137,7 +139,9 @@ def combat(p,out):
           place(b,0,-24);place(other,0,-26)
           P.pos.set(0,0,24);P.yaw=0;P.pitch=-.0064
           for(let i=0;i<55;i++)frame()
-          g.feel.reset();g.camera.rotation.set(-.0064,0,0)
+          g.feel.reset()
+          const yaw=id==='sg12'?-Math.atan(.105*Math.tan(2.4*Math.PI/180)):0
+          g.camera.rotation.set(-.0064,yaw,0)
           const pre=g.stats.hits,was=b.hp+b.shield
           const ok=fire()
           const info={id,ok,delta:was-b.hp-b.shield,hits:g.stats.hits-pre,

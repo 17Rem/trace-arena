@@ -69,9 +69,16 @@ export function patchSights(path,source,replace){
   patch("['dotColor', 'sprintMode', 'mode', 'armor', 'botArmor']", "['dotColor','sprintMode','aimMode','mode','armor','botArmor']")
   patch('    for (const key of chipKeys) this.settings[key] = defs[key];',
     "    for (const key of chipKeys) this.settings[key] = defs[key];\n    if(!tab || tab==='reticle')this.sights?.reset();")
+  patch('    this.gun.update(dt, gunState);','    this.gun.update(dt, gunState);\n    this.scopes?.update(dt);')
+  patch('    if (this.camera.fov >= hipFov || scopedFov >= hipFov) return 1;',
+    '    if(scopedFov>=hipFov-1e-7 && this.scopes?.alternate(this.settings.weapon))return lerp(1,adsSensitivity,this.gun.ads);\n'+
+    '    if (this.camera.fov >= hipFov || scopedFov >= hipFov-1e-7) return 1;')
+  patch('(blur || scopeHolder?.userData?.isScope)','(blur || (!fittedScope && scopeHolder?.userData?.isScope))')
   patch('      const blur = this.settings.gfx.adsBlur;',
-    '      const blur = this.settings.gfx.adsBlur && !(this.softwareRenderer && this._adaptiveResolutionEnabled);\n'+
-    '      const customMark = this.sights?.customAds && scopeHolder?.userData?.dot;\n'+
+    '      if(this.scopes?.hideModel(this.gun.current))return;\n'+
+    '      const fittedScope = this.scopes?.alternate(this.gun.current);\n'+
+    '      const blur = !fittedScope && this.settings.gfx.adsBlur && !(this.softwareRenderer && this._adaptiveResolutionEnabled);\n'+
+    '      const customMark = (fittedScope || this.sights?.customAds) && scopeHolder?.userData?.dot;\n'+
     '      const restoreMark = customMark?.visible;\n'+
     '      if(restoreMark)customMark.visible=false;\n      try {')
   patch('        this.gun.render(this.renderer);\n      }',

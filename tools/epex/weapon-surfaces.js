@@ -56,7 +56,7 @@ export function groupSurfaces(k) {
   parents.forEach((parent,i)=>{
     const parts=parent.children.filter(p=>p.isMesh && p.visible && !p.children.length &&
       p!==k.g.userData.boltKnob && paints.includes(p.material))
-    const key=k.id+'@group'+i
+    const key=(k.duel?'duel-':'')+k.id+'@group'+i
     if(parts.length>1) {
       const geometry=k.api.cachedGeo(key,()=>{
         const result=k.api.mergeParts(parts)

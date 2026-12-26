@@ -1,4 +1,4 @@
-"""Render the eight actual weapon meshes into the embedded loadout images.
+"""Render the active weapon meshes for both modes into the embedded loadout images.
 
 Use --write only after checking the staged proofs. This runs inside a guarded
 offline browser against the built standalone file, with no OS input.
@@ -100,7 +100,13 @@ def render(write=False,channel='chrome'):
     if write:(ROOT/'tools/epex/previews/guns').mkdir(parents=True,exist_ok=True)
     with fresh(channel=channel,seed=47) as page:
         images=page.evaluate(RENDER)
-    assert set(images)==set('vx9 tr9 kx4 rk9 p9 sg12 sr50 cr7'.split())
+        assert set(images)==set('vx9 tr9 kx4 rk9 p9 sg12 sr50 cr7'.split())
+        page.evaluate('__rangeGame.deadeye.mode(true)')
+        single=page.evaluate(RENDER)
+        for name in ['kx4','p9','rk9','sr50']:
+            assert single[name]['png']!=images[name]['png']
+            images['duel-'+name]=single[name]
+        page.evaluate('__rangeGame.deadeye.mode(false)')
     for code,item in images.items():
         content=base64.b64decode(item['png'],validate=True)
         assert content.startswith(b'\x89PNG')

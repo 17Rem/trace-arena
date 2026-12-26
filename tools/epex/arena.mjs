@@ -100,9 +100,9 @@ export function patchArena(path,source,replace,splice){
   patch("!t.closest('.menu-nav')","!t.closest('.menu-nav, .trace-rail, .arena-dialog')")
   patch('    this._mpLastSrvWeapon = null;\n    this.setMap(prevMap);','    this._mpLastSrvWeapon=null;this.lobby?.sync();\n    this.setMap(prevMap);')
   patch('  updatePlaying(dt, now) {','  updatePlaying(dt, now) {\n    if(this.traceModal)return;')
-  patch('  simulatePlaying(dt, now) {','  simulatePlaying(dt, now) {\n    const originalYaw=this.player.yaw;')
+  patch('  simulatePlaying(dt, now) {','  simulatePlaying(dt, now) {\n    const originalYaw=this.player.yaw,originalPitch=this.player.pitch;')
   patch('    // 移动输入：全部走可自定义绑定（每动作两键）',
-    '    const inputTurn=originalYaw-p.yaw;\n    // 移动输入：全部走可自定义绑定（每动作两键）')
+    '    const inputTurn=originalYaw-p.yaw;\n    if(p.alive && this.settings.weapon!=="kn")counterRecoil(p,this.feel,originalPitch,originalYaw);\n    // 移动输入：全部走可自定义绑定（每动作两键）')
   patch('    // 跟枪误差\n    if (this.firing) {','    // Training keeps its original range score.\n    if (!this.mpLocalSim && this.firing) {')
   patch('    updateLabels(this);','    updateLabels(this);\n    if(this.mpLocalSim)this.review.step(dt,inputTurn);')
   patch('    this.menuOpen = true;\n    this.firing = false;', '    this.menuOpen = true;this.review?.cut();\n    this.firing = false;')

@@ -123,7 +123,7 @@ function manageGuns(b,q,t,d,target,weapons) {
     b._stowedBot=null
   }
   if(b.fdMag<1 && b.fdReloadT<=0) b.fdMag=weapon.mag
-  if (b._switchT>0 || b.crBeaming || t<q.swapAt)return
+  if (!second || b._switchT>0 || b.crBeaming || t<q.swapAt)return
   const loaded=(b._matchMags[off]??weapons[off].mag)>0
   const isSniper=precisionGun(primary)
   const change=target && (
@@ -315,6 +315,6 @@ export function botStep(b,dt,ctx,weapons,eyeHeight,scopeTime) {
   const gun=weapons[b.fireWeapon]
   const travel=moveBot(b,dt,ctx,nav,gun,skill,target,d)
   if(q.stepped)reportStep(g,b,travel.sprint)
-  const seen=track(b,dt,ctx,skill,target,gun,q.wish,eyeHeight,scopeTime(gun.kind))
+  const seen=track(b,dt,ctx,skill,target,gun,q.wish,eyeHeight,gun.zoomTime??scopeTime(gun.kind))
   return {target:seen,dist:seen?distance(pos,seen.pos):Infinity,...travel}
 }

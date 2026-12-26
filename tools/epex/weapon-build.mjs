@@ -48,8 +48,24 @@ function table(src,shared,replace){
       row=replace(row,'    mag: ','    adsMoveScale: '+profile.ads+',\n    mag: ')
       if(profile.rpm)row=replace(row,'rpm: 950,','rpm: '+profile.rpm+',')
     }
+    // Keep the save slot while replacing the old drum gun in both simulations.
+    if(id==='tr9'){
+      if(shared){
+        row=replace(row,'mag: 50, reserve: 350, rpm: 720, dmg: 13,','mag: 27, reserve: 243, rpm: 720, dmg: 16,')
+        row=replace(row,'reload: 2.40, spread: 0.015,','reload: 1.44, spread: 0.009,')
+      }else{
+        row=replace(row,'mag: 50, rpm: 720, reloadTime: 2.40,','mag: 27, rpm: 720, reloadTime: 1.44,')
+        row=replace(row,'dmgBody: 13,','dmgBody: 16,')
+        row=replace(row,"caliber: '5.7mm'","caliber: '能量'")
+        row=replace(row,'spreadHip: 0.62, spreadAds: 0.04,','spreadHip: 0.52, spreadAds: 0.035,')
+        row=replace(row,'growthHip: 0.120, growthAds: 0.012, spreadMax: 3.2,','growthHip: 0.075, growthAds: 0.003, spreadMax: 2.5,')
+        row=replace(row,'len: 25, seed: 0x3d90, climb: 1.05, wobble: 0.19','len: 27, seed: 0x3d90, climb: 0.78, wobble: 0.10')
+        row=replace(row,'holdL: [-0.014, -0.135, -0.120]','holdL: [-0.018, -0.067, -0.188]')
+      }
+    }
     if(id==='kx4'&&!shared)row=replace(row,'growthAds: 0.012,','growthAds: 0.002,')
     if(id==='sg12'&&!shared){
+      row=replace(row,'vmMuzzleAds: 1.0, vmAdsStab: 1.0,','vmMuzzleAds: 0.075, vmAdsStab: 1.0,')
       row=replace(row,'pellets: 8, pelletSpread: 3.0,','pellets: 8,')
       row=replace(row,'spreadHip: 3.4, spreadAds: 2.4,','spreadHip: 2.4, spreadAds: 1.7,')
     }
@@ -98,6 +114,7 @@ export function patchWeapons(path,src,replace,splice){
   }
   if(path==='range/game/feel.js'){
     src="import {handling,precisionCone,startCycle} from 'epex-extra/balance.mjs';\n"+src
+    patch('const amp = Math.min(1, t / 10) * 0.6;', "const amp = Math.min(1, t / 10) * (w.id==='tr9' ? .26 : .6);")
     patch('    this.shots = 0;', '    this.shots = 0;\n    this.cycles = Object.create(null);')
     patch('    const interval = 60000 / w.rpm;',
       '    if (now < this.cycles[w.id]?.until) return false;\n    const interval = 60000 / w.rpm;')
@@ -142,6 +159,10 @@ export function patchWeapons(path,src,replace,splice){
   }
   if(path==='range/game/sound.js'){
     patch('    gainScale *= SELF_SHOT_GAIN;\n    if (this.ctx.state',`    gainScale *= SELF_SHOT_GAIN;
+    if(weapon==='tr9'&&gainScale>0){
+      this._tone({type:'sine',f0:1240,f1:210,dur:.087,gain:.16*gainScale});
+      this._tone({type:'triangle',f0:245,f1:69,dur:.10,gain:.17*gainScale});
+    }
     if(weapon==='p9'&&gainScale>0){
       this._tone({type:'triangle',f0:177,f1:42,dur:.176,gain:.34*gainScale});
       this._tone({type:'sine',f0:95,f1:48,dur:.21,gain:.27*gainScale});
@@ -176,9 +197,9 @@ export function patchWeapons(path,src,replace,splice){
       rounds: this.mpKillcamPlay ? null : this.ammo[this.gun.current]?.mag,
       reloading: this.reloading,`)
     patch("if (!this.settings.gfx.shells || mapWeaponFromServer(msg.weapon) === 'cr7') return;",
-      "if (!this.settings.gfx.shells || ['p9','cr7'].includes(mapWeaponFromServer(msg.weapon))) return;")
+      "if (!this.settings.gfx.shells || ['p9','cr7','tr9'].includes(mapWeaponFromServer(msg.weapon))) return;")
     patch('    if (this.settings.gfx.shells) {\n      const carry = new THREE.Vector3(this.player.vel.x,',
-      "    if (id!=='p9' && id!=='cr7' && this.settings.gfx.shells) {\n      const carry = new THREE.Vector3(this.player.vel.x,")
+      "    if (id!=='p9' && id!=='cr7' && id!=='tr9' && this.settings.gfx.shells && !this.scopes?.hideModel(id)) {\n      const carry = new THREE.Vector3(this.player.vel.x,")
     src="import {gunId,savedPair,renderWeaponData} from 'epex-extra/arsenal.mjs';\n"+src
     patch('SKIN_ORDER, SKIN, SKIN_WEAPON_IDS, ','')
     patch('cachedGeo, applySkinPalette','cachedGeo')

@@ -10,6 +10,23 @@ export function scopeVertical(hip, oldTier, fallback = 1) {
   return Math.atan(Math.tan(hip * half) * Math.tan(oldTier * half) / Math.tan(104 * half)) / half
 }
 
+// Move only the part of the kick the player has already countered into the
+// base heading. The rendered angle (base + kick) is unchanged this frame.
+// Only unpaid recoil can spring back, including while the trigger is up.
+export function counterRecoil(player,feel,previousPitch,previousYaw) {
+  const pitch=player.pitch-previousPitch, yaw=player.yaw-previousYaw
+  if(pitch*feel.pitch<0){
+    const paid=Math.sign(feel.pitch)*Math.min(Math.abs(pitch),Math.abs(feel.pitch))
+    player.pitch+=paid
+    feel.pitch-=paid
+  }
+  if(yaw*feel.yaw<0){
+    const paid=Math.sign(feel.yaw)*Math.min(Math.abs(yaw),Math.abs(feel.yaw))
+    player.yaw+=paid
+    feel.yaw-=paid
+  }
+}
+
 export const STOW_SECONDS = 2.5
 
 // The original inventory is keyed by gun model. When two slots carry the

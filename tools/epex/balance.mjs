@@ -3,7 +3,7 @@
 // along the actual ray to its first intersection, separately for each pellet.
 export const handling = {
   vx9:  {ads:.80, range:{full:15, end:35, floor:.75}},
-  tr9:  {ads:.80, rpm:850, range:{full:20, end:40, floor:.80}},
+  tr9:  {ads:.80, rpm:720, range:{full:20, end:40, floor:.80}},
   kx4:  {ads:.60},
   rk9:  {ads:.60},
   p9:   {ads:1},

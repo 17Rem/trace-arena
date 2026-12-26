@@ -10,12 +10,12 @@ const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' != '+b)
 test('movement profiles cover every ranged loadout and leave the knife alone',()=>{
   assert.deepEqual(Object.keys(handling),gunIds)
   assert.deepEqual(gunIds.map(id=>handling[id].ads),[.8,.8,.6,.6,1,.8,.35,.5])
-  assert.equal(handling.tr9.rpm,850)
+  assert.equal(handling.tr9.rpm,720)
 })
 
 test('falloff is per impact with full damage below the start and a fixed floor',()=>{
   for(const [id,base,start,end,mid,floor] of [
-    ['vx9',12,15,35,10.5,9],['tr9',13,20,40,11.7,10.4],['sg12',16,7,18,10,4]
+    ['vx9',12,15,35,10.5,9],['tr9',16,20,40,14.4,12.8],['sg12',16,7,18,10,4]
   ]){
     for(const [d,n] of [[0,base],[start,base],[(start+end)/2,mid],[end,floor],[256,floor]]){
       assert.equal(rangedDamage(id,base,d),n,id+' at '+d)
@@ -38,7 +38,7 @@ test('the data sheet uses the game rounding per body part, then sums pellets',()
   assert.equal(n.scale,1.5)
   assert.equal(n.bodyDps,178.5)
   assert.equal(rangedDamage('vx9',18,25.0001),n.head)
-  assert.equal(weaponNumbers({id:'tr9',dmgBody:13,dmgHead:19.5,rpm:850},30).head,17.6)
+  assert.equal(weaponNumbers({id:'tr9',dmgBody:16,dmgHead:24,rpm:720},30).head,21.6)
   const pump={id:'sg12',dmgBody:16,dmgHead:16,pellets:8,rpm:82}
   close(weaponNumbers(pump,10).body,12.7*8)
   close(weaponNumbers(pump,18).head,32)

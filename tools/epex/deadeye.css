@@ -1,0 +1,68 @@
+#sg-mode .chip{white-space:nowrap}
+@media (min-width:540px) and (max-height:525px) and (max-width:800px){
+ #solo-pop .mp-row:has(#sg-mode) .mp-lab{display:none}
+ #solo-pop #sg-mode{width:100%}
+ #solo-pop #sg-mode .chip{padding-inline:0;font-size:12px;min-height:27px}
+}
+.trace-modes{grid-template-columns:repeat(3,minmax(0,1fr));gap:.49em}
+.trace-modes button{padding:1em .32em;gap:.22em .56em}
+.trace-modes [data-icon]{width:1.5em!important;height:1.5em!important}
+.trace-modes b{letter-spacing:.03em;font-size:1em}
+.trace-modes small{letter-spacing:.025em}
+#armory.single .kit-page>:not(header,footer,#single-kit),#armory:not(.single) #single-kit{display:none}
+#armory.single .kit-page{padding:1.55em 1.9em}
+#single-kit>.kit-label{margin:1.5em 0 .8em}
+#single-guns{display:grid;grid-template-columns:1fr 1fr;gap:.65em}
+#single-guns button{
+ position:relative;text-align:left;display:grid;align-items:center;gap:0 1em;
+ grid-template-columns:45% 1fr;padding:1.05em;min-width:0;background-image:linear-gradient(125deg,#5080b012,transparent)
+}
+#single-guns [aria-pressed=true]::after{content:"";position:absolute;right:.8em;top:.8em;width:.4em;height:.4em;border-radius:50%;background:var(--mint)}
+#single-guns img{width:100%;height:5.3em;object-fit:contain;grid-row:1/3;filter:brightness(1.22) drop-shadow(0 .25em .24em #0006)}
+#single-guns b{font-size:1.34em;color:white;display:block;letter-spacing:.08em}
+#single-guns small{font-size:.87em!important;color:#b9cfdf;white-space:nowrap}
+#single-guns strong{font-size:.92em;font-weight:600;letter-spacing:.04em}
+#single-guide{display:flex;align-items:center;gap:1.4em;margin:1.25em 0}
+#single-stats{min-width:11.5em;color:var(--orange);font-variant-numeric:tabular-nums}
+#single-note{font-size:.95em;color:#c5daec}
+.duel-zoom{display:flex;align-items:center;justify-content:space-between;gap:1em;padding:.9em 1.15em;background:#05101f61;border-radius:.55em}
+.duel-zoom small{display:block;color:#9eb7cd;margin-top:.16em;font-size:.82em!important}
+.duel-zoom label{display:flex;gap:.65em;align-items:center}
+.duel-zoom b{display:flex;align-items:center;gap:.4em;color:var(--mint)}
+.duel-zoom input[type=number]{
+ box-sizing:border-box;appearance:textfield;outline:none;width:5.3em;padding:.45em .55em;border-radius:.3em;
+ border:1px solid #9cdafb54;background:#061423;text-align:right;color:#fff;font:700 1em/1.2 var(--mono)
+}
+.duel-zoom input[type=number]:focus{border-color:var(--mint)}
+.duel-zoom input::-webkit-inner-spin-button,.duel-zoom input::-webkit-outer-spin-button{-webkit-appearance:none}
+.duel-preferences .duel-zoom{display:grid;gap:.6em;background:transparent;padding:0}
+.duel-preferences .duel-zoom label{justify-content:space-between}
+.in-deadeye :is(.duel-no-aim,#ability-slot,#weapon-slots,[data-tkey=swap],[data-tkey=knife],[data-tkey=melee],[data-tkey=ability],[data-tkey=fists]){display:none!important}
+#duel-charge{
+ position:absolute;left:50%;top:66%;transform:translateX(-50%);pointer-events:none;
+ text-align:center;color:white;font:700 clamp(11px,1.7vh,18px)/1.6 var(--mono);text-shadow:0 1px 3px #000
+}
+#duel-charge>div{background:#0713219e;border:1px solid #051322ab;width:6.5em;height:.3em}
+#duel-charge i{display:block;width:100%;height:100%;transform-origin:left;background:currentColor}
+#duel-charge.ready{color:#7afae3}
+@media(max-height:550px) and (min-width:540px){
+ #armory.single .kit-page{padding:.64em 1.1em}
+ #armory #single-kit>.kit-label{margin:.32em 0 .52em}
+ #single-guns{gap:.46em}
+ #single-guns button{padding:.48em .75em;gap:0 .65em;grid-template-columns:40% 1fr}
+ #single-guns img{height:3.86em}
+ #single-guns b{font-size:1.2em}
+ #single-guns small{font-size:.86em!important}
+ #single-guns strong{display:none}
+ #single-guide{margin:.53em 0;gap:.55em}
+ #single-kit .duel-zoom{padding:.4em .68em;gap:.3em}
+ #single-kit .duel-zoom label{gap:.36em}
+}
+@media(max-width:539px){
+ #armory.single .kit-page{padding:1em}
+ #single-guns button{display:block;padding:.65em}
+ #single-guns img{height:3.1em}
+ #single-guns strong{display:none}
+ #single-guide,#single-kit .duel-zoom{flex-wrap:wrap;gap:.4em}
+ #single-kit .duel-zoom>div{width:100%}
+}

@@ -2,6 +2,8 @@ import { outcome, shouldSettle } from './rules.mjs'
 import { clearStow } from './combat.mjs'
 import { matchMaps } from './fields.mjs'
 import { bindLobby } from './lobby.js'
+import {bindDeadeye} from './deadeye-ui.js'
+import {bindScopes} from './scope-ui.js'
 import { bindArmory } from './armory.js'
 import { resetStim } from './stim.mjs'
 import { bindReview } from './review.js'
@@ -45,6 +47,8 @@ export function resetRound(g) {
   g.spectator?.leave()
   el('banner').classList.remove('show','sticky')
   g.armory?.reset()
+  g.scopes?.hide()
+  g.deadeye?.mode(false)
   g.review?.reset()
   g.matchKit=null
   resetStim(g.player)
@@ -77,7 +81,7 @@ export function finishMatch(g) {
   g.syncTouchVisibility()
   g.hud.show(false)
   const team = g.mpMode === 'tdm'
-  const type = team ? '团队竞技' : '个人竞技'
+  const type = g.duelMode?'枪法死斗':team?'团队竞技':'个人竞技'
   const reason = '达到 ' + g.goal + ' 杀'
   el('mp-end').dataset.verdict = result.verdict
   el('mp-end-kicker').textContent = [type, names[g.mapId], reason, '用时 '+clock(g.roundTime)].join('　·　')
@@ -131,6 +135,8 @@ function bindRespawn(g){
 
 export function bindOffline(g,weapons,abilities) {
   prepareDamageEdges()
+  g.deadeye=bindDeadeye(g,weapons)
+  g.scopes=bindScopes(g)
   bindArmory(g,weapons,abilities)
   bindLobby(g)
   bindReview(g,names,weapons)
@@ -175,7 +181,8 @@ export function bindOffline(g,weapons,abilities) {
   bindSpectator(g,weapons)
   window.render_game_to_text = () => JSON.stringify({
     state:g.traceModal || (g.offlineResult ? 'results' : g.state),
-    kit:g.armory?.state(),
+    duel:g.duelMode?g.deadeye.state():undefined,
+    kit:g.armory?.state(),scope:g.scopes?.state(),
     difficulty:document.querySelector('#sg-diff .on')?.dataset.v,
     map:g.mapId, mode:g.state==='menu'?document.querySelector('#sg-mode .on')?.dataset.v:g.mpLocalSim ? g.mpMode : g.settings.mode, menu:g.menuOpen,
     axes:'metres, +x right, +y up, facing -z with yaw 0',

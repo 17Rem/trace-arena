@@ -1,3 +1,4 @@
+import {aimFields} from './deadeye-ui.js'
 import {mouseRadians} from './combat.mjs'
 import {icon} from './icons.js'
 import {rawLabel} from './raw.mjs'
@@ -120,6 +121,10 @@ export function bindTuning(g){
   $('o-reset').innerHTML=icon('restart')+'恢复默认'
   for(const b of tabs.children)b.innerHTML=icon(b.dataset.tabbtn==='reticle'?'cross':b.dataset.tabbtn)+names[b.dataset.tabbtn]
   groupParts()
+  const duel=node('div','set-group duel-preferences','<h4>枪法死斗</h4>')
+  duel.dataset.tab='game'
+  aimFields(duel,'duel-sens',g)
+  $('o-sens').closest('.set-group').after(duel)
   $('impact-preview').onclick=e=>{
     const type=e.target.closest('[data-listen]')?.dataset.listen
     if(!type)return
