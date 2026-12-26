@@ -11,7 +11,7 @@ SPEEDS={'vx9':.80,'tr9':.80,'kx4':.60,'rk9':.60,'p9':1,'sg12':.80,'sr50':.35,'cr
 HITS={
     'vx9':{15:(12,18),25:(10.5,15.8),35:(9,13.5),50:(9,13.5)},
     'tr9':{20:(16,24),30:(14.4,21.6),40:(12.8,19.2),50:(12.8,19.2)},
-    'kx4':{50:(13,26)},'rk9':{50:(16,32)},'p9':{50:(45,80)},'sr50':{50:(110,220)}
+    'kx4':{50:(13,26)},'rk9':{50:(20,40)},'p9':{50:(45,80)},'sr50':{50:(110,220)}
 }
 
 SWAPS="""()=>{
@@ -175,7 +175,7 @@ DISTANCE="""()=>{
        p.shield=0;p.hp=p.maxHp=1000;p.spawnProtect=0
        const start=b.pos.clone().setY(1.62)
        const dir=p.pos.clone().setY(y).sub(start).normalize()
-       g.onEnemyShot(b,start,dir,({vx9:12,tr9:16,kx4:13,rk9:16,p9:45,sr50:110,sg12:16})[id],id,false,p)
+       g.onEnemyShot(b,start,dir,({vx9:12,tr9:16,kx4:13,rk9:20,p9:45,sr50:110,sg12:16})[id],id,false,p)
        rows.push({id,d,head,dealt,received:1000-p.hp,hits,metres,shots:g.stats.shots,heads:g.stats.heads})
        g.segWorld=wall;Math.random=rand
        mouse8(false,2);step8(310,false)
@@ -185,6 +185,74 @@ DISTANCE="""()=>{
  }finally{g.segWorld=wall;Math.random=rand;g.onBotHit=onHit}
  return rows
 }"""
+
+BURSTS="""()=>{
+ const g=__rangeGame,p=g.player,b=g.bots[0],kills=[]
+ const hit=g.onBotHit.bind(g)
+ let log=[]
+ g.onBotHit=(...args)=>{
+   log.push([performance.now(),args[3]])
+   return hit(...args)
+ }
+ try{
+   // Use the normal input and recoil paths at close range. Keep all impacts
+   // within the chosen hit zone with no manual aim correction between shots.
+   for(const id of ['vx9','tr9','kx4','rk9'])for(const head of [false,true]){
+     const dist=head?2.25:4
+     gun8(id,dist,head,100,100)
+     p.pitch=Math.atan2((head?1.59:1.04)-g.camera.position.y,dist)
+     mouse8(true,2);step8(370,false)
+     log=[]
+     mouse8(true)
+     for(let i=0;b.alive&&i<360;i++)step8(4,false)
+     mouse8(false);mouse8(false,2)
+     kills.push({id,head,dead:!b.alive,shots:g.stats.shots,heads:g.stats.heads,
+       ms:log.at(-1)?.[0]-log[0]?.[0],damage:log.map(r=>r[1])})
+     step8(400,false)
+   }
+   gun8('vx9',4,false,100,100)
+   mouse8(true,2);step8(330,false)
+   const label=()=>document.getElementById('w-res').textContent
+   log=[]
+   mouse8(true);step8(190,false)
+   const primed=label()
+   step8(120,false)
+   const bonus=[label(),b.shield,log.map(r=>r[1])]
+   b.pos.x=4;b._updateSpheres();step8(60,false)
+   const miss=[label(),g.stats.shots,g.stats.hits]
+   b.pos.x=0;b._updateSpheres();step8(60,false)
+   const restart=[label(),log.at(-1)[1]]
+   mouse8(false);step8(185,false)
+   const idle=label()
+   mouse8(false,2);step8(280,false)
+   // Independent incoming rays must obey the same rule as the player's.
+   p.spawnProtect=0;p.hp=p.shield=100
+   b.setWeaponModel('vx9');b.fireWeapon='vx9'
+   const start=b.pos.clone().setY(1.62)
+   const dir=p.pos.clone().setY(1.05).sub(start).normalize()
+   const armor=[]
+   for(let i=0;i<6;i++){
+     g.onEnemyShot(b,start,dir,12,'vx9',false,p)
+     armor.push(p.shield)
+     step8(59,false)
+   }
+   return {kills,primed,bonus,miss,restart,idle,armor}
+ }finally{g.onBotHit=hit}
+}"""
+
+def check_bursts(r):
+    # First-to-lethal timing excludes the wait until the trigger is pressed.
+    expected={'vx9':(15,11,1020),'tr9':(13,9,720),'kx4':(16,8,900),'rk9':(10,5,620)}
+    for k in r['kills']:
+        n=expected[k['id']][int(k['head'])]
+        assert k['dead'] and k['shots']==len(k['damage'])==n and k['heads']==n*int(k['head']),k
+        assert abs(k['ms']-(n-1)*60000/expected[k['id']][2])<=4.01,k
+        if k['id']=='vx9':
+            assert k['damage']==[18 if k['head'] else 12]*4+[21 if k['head'] else 14]*(n-4),k
+    assert r['primed']=='增伤就绪' and r['bonus']==['增伤中',24,[12]*4+[14]*2],r
+    assert r['miss']==['连中增伤',7,6] and r['restart']==['连中 1/4',12],r
+    assert r['idle']=='连中增伤' and r['armor']==[88,76,64,52,38,24],r
+    print('Close-range 100 HP + 100 shield, player / bot streak, miss and timeout passed.',flush=True)
 
 DECIMALS="""()=>{
  const g=__rangeGame,b=g.bots[0],p=g.player,cases=[]
@@ -218,6 +286,18 @@ def check_sheet(p,out):
     assert slider.count()==0 and '35%' in p.inner_text('.data-ads')
     p.click('[data-catalogweapon=vx9]')
     assert slider.input_value()=='18'
+    preview=p.locator('.data-streak')
+    assert preview.get_attribute('aria-pressed')=='false'
+    preview.click()
+    for metres,body,head,dps in [(15,14,21,238),(20,11.3,16.9,192.1),(30,9.8,14.6,166.6)]:
+        slider.fill(str(metres))
+        assert [float(v) for v in p.locator('.data-row strong').all_text_contents()[:3]]==[head,body,body]
+        assert float(p.locator('#weapon-summary strong').first.inner_text())==dps
+    slider.fill('5')
+    preview.click()
+    assert p.locator('#weapon-summary strong').first.inner_text()=='204'
+    p.click('[data-catalogweapon=rk9]')
+    assert preview.count()==0 and p.locator('#weapon-summary strong').first.inner_text()=='206.67'
     p.click('#catalog-pop .pop-close')
 
 
@@ -288,10 +368,12 @@ def main():
         check_sheet(p,out)
         rig(p,1)
         data={'swaps':p.evaluate(SWAPS),'duals':p.evaluate(DUALS),'speeds':p.evaluate(STRAFE,list(SPEEDS)),
-              'interrupts':p.evaluate(INTERRUPTS),'zoom':p.evaluate(ZOOM),'distances':p.evaluate(DISTANCE),'decimals':p.evaluate(DECIMALS)}
+              'interrupts':p.evaluate(INTERRUPTS),'zoom':p.evaluate(ZOOM),'distances':p.evaluate(DISTANCE),
+              'bursts':p.evaluate(BURSTS),'decimals':p.evaluate(DECIMALS)}
         (out/'metrics.json').write_text(json.dumps(data,indent=2),'utf8')
         check_swaps(data)
         check_hits(data)
+        check_bursts(data['bursts'])
 
 
 if __name__=='__main__':

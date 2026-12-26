@@ -10,7 +10,7 @@ from verify_phone import tap, Hands, hit
 
 GUNS='vx9 tr9 kx4 rk9 p9 sg12 sr50 cr7'.split()
 NAMES='骤雨 青弧 止水 破军 点墨 惊雷 望月 亡妻'.split()
-BODY=[12,16,13,16,45,128,110,120]
+BODY=[12,16,13,20,45,128,110,120]
 
 # Pause the live gameplay clock only inside the page. Run the actual input,
 # weapon, hit, animation and rendering code at a controlled cadence.
@@ -287,6 +287,10 @@ def phone(p,out):
         assert dims[0]+1>=dims[1] and dims[2]+1>=dims[3],(w,h,dims)
         label='phone-'+str(w)
         if w==390:
+            tap(p,'[data-catalogweapon=vx9]')
+            for expected in ['238','204']:
+                tap(p,'.data-streak')
+                assert p.locator('#weapon-summary strong').first.inner_text()==expected
             angle=p.evaluate('__rangeGame._catalogPrev.holder.rotation.y')
             hands.swipe(hit(p,'#catalog-preview'),92,0)
             delta=p.evaluate('__rangeGame._catalogPrev.holder.rotation.y')-angle

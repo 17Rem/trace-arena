@@ -1,12 +1,12 @@
-import {handling,rangedDamage} from './balance.mjs'
+import {handling,rangedDamage,rain,streakHits} from './balance.mjs'
 
 // Stable IDs preserve loadouts, animations, sounds and replay samples intact.
 // Order doubles as the two rows in the loadout picker.
 export const arsenal = {
-  vx9:  {name:'骤雨', role:'近身快射', mode:'全自动'},
+  vx9:  {name:'骤雨', role:'连中增伤', mode:'全自动'},
   tr9:  {name:'青弧', role:'平稳连射', mode:'全自动'},
   kx4:  {name:'止水', role:'中距跟枪', mode:'全自动'},
-  rk9:  {name:'破军', role:'重弹压枪', mode:'全自动'},
+  rk9:  {name:'破军', role:'重弹强攻', mode:'全自动'},
   p9:   {name:'点墨', role:'重型左轮', mode:'单发'},
   sg12: {name:'惊雷', role:'泵动霰弹', mode:'泵动'},
   sr50: {name:'望月', role:'栓动重狙', mode:'栓动'},
@@ -34,11 +34,29 @@ export function savedPair(values){
 
 export function gunSpec(w){
   if(w.knife)return '近战 · 挥砍'
+  if(w.id==='vx9')return w.mag+' 发　'+w.rpm+' RPM　连中同一目标 '+rain.setup+' 发后增伤'
+  if(w.id==='rk9')return w.mag+' 发　'+w.rpm+' RPM　躯干 '+w.dmgBody+'　头部 '+w.dmgHead
   if(w.id==='p9')return '1× 红点　'+w.mag+' 发　身体 '+w.dmgBody+'　头部 '+w.dmgHead+'　腰射无散布'
   if(w.id==='cr7')return '持续光束　'+w.mag+' 格　按住 '+w.laserDur+' 秒　'+(w.laserTicks*w.laserDmg)+' + '+w.finDmg+' 伤害'
   if(w.pellets)return '泵动霰弹　'+w.mag+' 发　'+w.pellets+' × '+w.dmgBody+' 伤害　逐发装填'
   if(w.auto===false)return (w.role||w.mode+w.kind)+'　'+w.mag+' 发　身体 '+w.dmgBody+'　头部 '+w.dmgHead
   return w.kind+'　'+w.mag+' 发　'+w.rpm+' RPM　连射 '+((w.mag-1)*60/w.rpm).toFixed(2)+' 秒'
+}
+
+// Reuse the weapon role line and leave the sight and hit markers unobstructed.
+export function updateStreakHud(g){
+  const h=g.hud
+  if(h._displayedGun!=='vx9' && !h._rainHits)return
+  const hits=h._displayedGun==='vx9' && g.player.alive && !g.mpKillcamPlay
+    ? streakHits(g.player,g.roundTime) : 0
+  if((h._rainHits||0)===hits)return
+  h._rainHits=hits
+  const label=h.el.wRes
+  label.classList.toggle('rain-ready',hits>=rain.setup)
+  if(h._displayedGun==='vx9'){
+    label.textContent=!hits?arsenal.vx9.role:hits<rain.setup?'连中 '+hits+'/'+rain.setup:
+      hits===rain.setup?'增伤就绪':'增伤中'
+  }
 }
 
 export function fireMode(w){
@@ -53,14 +71,14 @@ const headScales={vx9:1.5,tr9:1.5,kx4:2,rk9:2,p9:revolverSpec.head/revolverSpec.
   sg12:1,sr50:2,cr7:2,kn:1}
 export const headScale=id=>headScales[id]??1
 const fmt=n=>String(Math.round(n*100)/100)
-export function weaponNumbers(w,metres=0){
+export function weaponNumbers(w,metres=0,boosted=false){
   const count=w.pellets||1
-  const body=rangedDamage(w.id,w.dmgBody,metres)*count
-  const head=rangedDamage(w.id,w.dmgHead,metres)*count
+  const body=rangedDamage(w.id,w.dmgBody,metres,boosted)*count
+  const head=rangedDamage(w.id,w.dmgHead,metres,boosted)*count
   return {body,head,bodyDps:body*w.rpm/60,headDps:head*w.rpm/60,scale:w.dmgHead/w.dmgBody}
 }
-export function gunStats(w,metres=0){
-  const {body,head}=weaponNumbers(w,metres)
+export function gunStats(w,metres=0,boosted=false){
+  const {body,head}=weaponNumbers(w,metres,boosted)
   // The spherical head and capsule are the only damaging surfaces. Lower
   // capsule hits have the same value as torso hits. Arms are visual only.
   return [
@@ -77,31 +95,45 @@ function damageNote(w,band){
     return w.pellets?range+' · '+w.pellets+' 颗全中 · 双喷间隔 '+fmt(60/w.rpm)+' 秒':range+' · 中间逐步降低'
   }
   if(w.id==='cr7')return '完整一束 · '+w.laserTicks+' × '+w.laserDmg+' 持续伤害 + '+w.finDmg+' 收尾 · 每束 2 格'
+  if(w.id==='rk9')return '重弹步枪 · 远近伤害相同 · 连射时向下压枪'
   if(w.id==='sr50')return '完全开镜时精度最高 · 双狙间隔 '+fmt(60/w.rpm)+' 秒'
   if(w.id==='p9')return '腰射无散布 · 1× 红点'
   return '单发伤害 · 躯干与下半身共用命中区'
 }
 export function renderWeaponData(w,summary,stats){
   const band=handling[w.id]?.range
+  const preview=w.id==='vx9'?'<button type="button" class="data-streak" aria-pressed="false">预览连中增伤</button>':''
   const speed=w.knife?'':'<span class="data-ads">开镜移速 '+fmt(w.adsMoveScale*100)+'%</span>'
   const slider=band?'<div class="data-distance"><label for="catalog-metres">目标距离</label><output for="catalog-metres"></output>'+
     '<input id="catalog-metres" aria-label="目标距离（米）" type="range" min="1" max="50" step="1">'+speed+'</div>':''
   stats.innerHTML='<div class="data-row"></div><div class="data-note">'+slider+
-    '<div class="data-detail"><span>'+damageNote(w,band)+'</span>'+(band?'':speed)+'</div></div>'
+    '<div class="data-detail"><span>'+damageNote(w,band)+'</span>'+(band?preview:speed)+'</div></div>'
   const row=stats.querySelector('.data-row'),input=stats.querySelector('input'),output=stats.querySelector('output')
+  const toggle=stats.querySelector('.data-streak'),note=stats.querySelector('.data-detail span')
   const metric=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>'
   function update(){
     const metres=input?.valueAsNumber||0
+    const boosted=toggle?.getAttribute('aria-pressed')==='true'
+    if(toggle){
+      note.textContent=boosted
+        ? (metres>=rain.end?rain.end+' 米起无加成':band.full+' 米内全额加成，'+rain.end+' 米起归零')+' · 打空重算'
+        : band.full+' 米内满伤 · '+band.end+' 米起保留 '+fmt(band.floor*100)+'% · 连中 '+rain.setup+' 发后增伤'
+    }
     if(input){
       stats.dataset.metres=input.value
       output.value=metres+' 米'
       input.setAttribute('aria-valuetext',output.value)
       input.style.setProperty('--travel',(metres-1)*100/49+'%')
     }
-    const n=weaponNumbers(w,metres)
-    summary.innerHTML='<div class="data-name"><b>'+w.name+'</b><span>'+w.role+'</span></div>'+
+    const n=weaponNumbers(w,metres,boosted)
+    const role=boosted?(metres>=rain.end?'超出增伤距离':'连中第 '+(rain.setup+1)+' 发起'):w.role
+    summary.innerHTML='<div class="data-name"><b>'+w.name+'</b><span>'+role+'</span></div>'+
       metric('躯干 DPS',fmt(n.bodyDps))+metric('爆头 DPS',fmt(n.headDps))+metric('爆头倍率',fmt(n.scale)+'×')
-    row.innerHTML=gunStats(w,metres).map(([lab,num])=>metric(lab,num)).join('')
+    row.innerHTML=gunStats(w,metres,boosted).map(([lab,num])=>metric(lab,num)).join('')
+  }
+  if(toggle)toggle.onclick=()=>{
+    toggle.setAttribute('aria-pressed',String(toggle.getAttribute('aria-pressed')!=='true'))
+    update()
   }
   // Keep the distance across weapon changes, and keep the slider itself in
   // place while dragging, including on a rotated touchscreen.

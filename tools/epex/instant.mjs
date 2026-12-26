@@ -2,7 +2,7 @@ import {targetHit, headY} from './target-shape.mjs'
 import {recordRay} from './lens.mjs'
 import {headScale} from './arsenal.mjs'
 import {duelDamage} from './deadeye.mjs'
-import {rangedDamage} from './balance.mjs'
+import {rangedDamage,rainHit} from './balance.mjs'
 
 // Range lanes extend to 100 metres. Use a finite segment so collision ordering
 // stays the same for a shotgun pellet, a beam tick and an ordinary bullet.
@@ -44,17 +44,19 @@ export function instantShot(g,origin,dir,visual,skip,shooter,damage,sphere,tier,
       shooter?shooter.fireWeapon:g.settings.weapon,!shooter && !g.thirdPerson)
   }
   if(!shooter && (actor || normal))g.recordCurveHit(point)
+  const id=shooter?shooter.fireWeapon:g.settings.weapon
+  const metres=actor?origin.distanceTo(point):Infinity
+  // Count confirmed hits only. A ray that stops on cover breaks the chain.
+  const boosted=id==='vx9' && !g.duelMode && rainHit(shooter||g.player,actor,g.roundTime,metres)
   if(!actor){
     if(normal)g.effects.impact(point,normal)
     return
   }
-  const id=shooter?shooter.fireWeapon:g.settings.weapon
-  const metres=origin.distanceTo(point)
   if(g.duelMode && (shot || shooter?._duelShot)){
     damage=duelDamage(shot||shooter._duelShot,metres,isHead)
   }else{
     if(isHead && (!shooter || g.mpLocalSim))damage*=headScale(id)
-    damage=rangedDamage(id,damage,metres)
+    damage=rangedDamage(id,damage,metres,boosted)
   }
   if(!shooter){
     g.onBotHit(actor,hit,isHead,damage,batch)

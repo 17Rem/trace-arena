@@ -365,6 +365,25 @@ body:has(> #death.on) :is(#weapon-hud,.vitals,#ability-slot,#banner,#radar,#prom
 #catalog-pop .data-note{margin:12px 14px 0;padding-top:9px;border-top:1px solid #a4c7e021;font:500 12px/1.4 var(--font);color:#b8cddd}
 #catalog-pop .data-distance,#catalog-pop .data-detail{display:flex;gap:8px;align-items:center}
 #catalog-pop .data-detail{justify-content:space-between}
+.weapon-hud #w-res.rain-ready{color:#ffcf79;font-size:11px;font-weight:750;text-shadow:0 1px 3px #16110a}
+#catalog-pop .data-streak{
+  display:inline-flex;align-items:center;justify-content:center;gap:.5em;flex:none;white-space:nowrap;
+  font:inherit;font-weight:650;letter-spacing:0;line-height:1.35;padding:.3em .7em;min-height:25px;
+  border:1px solid #7894a680;background:#1e3446;color:#dcebf5;border-radius:5px;cursor:pointer;touch-action:manipulation
+}
+#catalog-pop .data-streak::before{
+  content:'';width:1.6em;height:.88em;border-radius:1em;
+  background:radial-gradient(circle at 28% 50%,#dcebf5 .29em,transparent .33em),#496378
+}
+#catalog-pop .data-streak[aria-pressed=true]{background:#123d40;color:#83f7e6;border-color:#65ebd8}
+#catalog-pop .data-streak[aria-pressed=true]::before{
+  background:radial-gradient(circle at 72% 50%,#14353a .29em,transparent .33em),currentColor
+}
+@media (max-height:360px){
+  #catalog-pop #catalog-stats:has(.data-streak){padding-block:4px}
+  #catalog-pop .data-streak{min-height:24px;font-size:11px!important}
+}
+#catalog-pop .data-streak:focus-visible{outline:2px solid #65ebd8;outline-offset:2px}
 #catalog-pop .data-distance{margin-bottom:4px;white-space:nowrap}
 #catalog-pop .data-distance output{font-weight:700;color:#65ebd8;min-width:3em;font-variant-numeric:tabular-nums}
 #catalog-pop .data-ads{white-space:nowrap;color:#d9e9f3}

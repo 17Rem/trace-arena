@@ -64,6 +64,15 @@ function table(src,shared,replace){
       }
     }
     if(id==='kx4'&&!shared)row=replace(row,'growthAds: 0.012,','growthAds: 0.002,')
+    if(id==='rk9'){
+      if(shared)row=replace(row,'dmg: 16,','dmg: '+profile.body+',')
+      else{
+        row=replace(row,'dmgBody: 16,','dmgBody: '+profile.body+',')
+        row=replace(row,'spreadAds: 0.055,','spreadAds: 0.040,')
+        row=replace(row,'growthAds: 0.016,','growthAds: 0.006,')
+        row=replace(row,'climb: 1.55, wobble: 0.20','climb: 1.30, wobble: 0.20')
+      }
+    }
     if(id==='sg12'&&!shared){
       row=replace(row,'vmMuzzleAds: 1.0, vmAdsStab: 1.0,','vmMuzzleAds: 0.075, vmAdsStab: 1.0,')
       row=replace(row,'pellets: 8, pelletSpread: 3.0,','pellets: 8,')
@@ -106,7 +115,8 @@ export function patchWeapons(path,src,replace,splice){
     patch('String(Math.round(item.sum))','String(Math.round(item.sum*10)/10)')
   }
   if(path==='range/game/player.js'||path==='range/game/bots.js'){
-    src="import {damageRemainder} from 'epex-extra/balance.mjs';\n"+src
+    src="import {damageRemainder,clearStreak} from 'epex-extra/balance.mjs';\n"+src
+    patch('    this.alive = false;', '    this.alive = false;\n      clearStreak(this);')
     patch('this.shield -= absorbed;', 'this.shield = damageRemainder(this.shield,absorbed);')
     patch('this.hp -= rest;', 'this.hp = damageRemainder(this.hp,rest);')
     if(path==='range/game/bots.js')patch('if (this.shield <= 0 && rest > 0) broke = true;',
@@ -114,7 +124,7 @@ export function patchWeapons(path,src,replace,splice){
   }
   if(path==='range/game/feel.js'){
     src="import {handling,precisionCone,startCycle} from 'epex-extra/balance.mjs';\n"+src
-    patch('const amp = Math.min(1, t / 10) * 0.6;', "const amp = Math.min(1, t / 10) * (w.id==='tr9' ? .26 : .6);")
+    patch('const amp = Math.min(1, t / 10) * 0.6;', "const amp = Math.min(1, t / 10) * (handling[w.id]?.sway ?? .6);")
     patch('    this.shots = 0;', '    this.shots = 0;\n    this.cycles = Object.create(null);')
     patch('    const interval = 60000 / w.rpm;',
       '    if (now < this.cycles[w.id]?.until) return false;\n    const interval = 60000 / w.rpm;')
@@ -173,7 +183,10 @@ export function patchWeapons(path,src,replace,splice){
       "    const j = (weapon==='p9'?.82:weapon==='rk9'?.86:weapon==='tr9'?.93:1)*(1+(Math.random()-.5)*.07);    // ±5% 微变调")
   }
   if(path==='range/game/main.js'){
-    src="import {pelletRay,pumpSwapSeconds} from 'epex-extra/balance.mjs';\n"+src
+    src="import {pelletRay,pumpSwapSeconds,clearStreak} from 'epex-extra/balance.mjs';\n"+src
+    patch('    this.feel.setWeapon();','    clearStreak(this.player);\n    this.feel.setWeapon();')
+    patch('    this.reloadWeapon = id;','    clearStreak(this.player);\n    this.reloadWeapon = id;')
+    patch('    this.updateHUD(false);','    updateStreakHud(this);\n    this.updateHUD(false);')
     patch('    selectMagazine(this,i,prevSlot);\n    this.setWeapon(id, true);',
       `    selectMagazine(this,i,prevSlot);
     const swapTime=pumpSwapSeconds(this.feel,this.settings.weapon,id,performance.now());
@@ -200,7 +213,7 @@ export function patchWeapons(path,src,replace,splice){
       "if (!this.settings.gfx.shells || ['p9','cr7','tr9'].includes(mapWeaponFromServer(msg.weapon))) return;")
     patch('    if (this.settings.gfx.shells) {\n      const carry = new THREE.Vector3(this.player.vel.x,',
       "    if (id!=='p9' && id!=='cr7' && id!=='tr9' && this.settings.gfx.shells && !this.scopes?.hideModel(id)) {\n      const carry = new THREE.Vector3(this.player.vel.x,")
-    src="import {gunId,savedPair,renderWeaponData} from 'epex-extra/arsenal.mjs';\n"+src
+    src="import {gunId,savedPair,renderWeaponData,updateStreakHud} from 'epex-extra/arsenal.mjs';\n"+src
     patch('SKIN_ORDER, SKIN, SKIN_WEAPON_IDS, ','')
     patch('cachedGeo, applySkinPalette','cachedGeo')
     cut('    d.skinMap = {};','    d.recScale = 0.4;',`    [d.slot1,d.slot2]=savedPair([d.slot1,d.slot2]);

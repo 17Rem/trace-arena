@@ -3,9 +3,9 @@
 // along the actual ray to its first intersection, separately for each pellet.
 export const handling = {
   vx9:  {ads:.80, range:{full:15, end:35, floor:.75}},
-  tr9:  {ads:.80, rpm:720, range:{full:20, end:40, floor:.80}},
+  tr9:  {ads:.80, rpm:720, sway:.26, range:{full:20, end:40, floor:.80}},
   kx4:  {ads:.60},
-  rk9:  {ads:.60},
+  rk9:  {ads:.60, body:20, sway:.42},
   p9:   {ads:1},
   sg12: {ads:.80, cycle:true, range:{full:7, end:18, floor:.25}},
   sr50: {ads:.35, cycle:true},
@@ -14,15 +14,48 @@ export const handling = {
 
 const unit=x=>Math.max(0,Math.min(1,x))
 
-export function rangedDamage(id,damage,metres){
+// Only a streak against the same, still living target earns extra damage.
+// Use simulation seconds, so player fire and individual bots share one rule.
+export const rain={setup:4,gap:.18,end:20}
+const streaks=new WeakMap()
+export function clearStreak(owner){
+  streaks.delete(owner)
+}
+export function streakHits(owner,now){
+  const s=streaks.get(owner)
+  if(!s)return 0
+  if(!s.target.alive || now<s.time || now-s.time>rain.gap+1e-9){
+    clearStreak(owner)
+    return 0
+  }
+  return s.hits
+}
+export function rainHit(owner,target,now,metres){
+  if(!target?.alive || metres>=rain.end){
+    clearStreak(owner)
+    return false
+  }
+  const hits=streakHits(owner,now)
+  const s=streaks.get(owner)
+  if(!s || s.target!==target){
+    streaks.set(owner,{target,time:now,hits:1})
+    return false
+  }
+  s.time=now
+  s.hits=Math.min(rain.setup+1,hits+1)
+  return hits>=rain.setup
+}
+
+export function rangedDamage(id,damage,metres,boosted=false){
   const band=handling[id]?.range
-  if(!band || metres<=band.full)return damage
+  if(!band)return damage
   // Ignore sub-centimetre jitter at rounding boundaries (e.g. a level
   // headshot and one fired from 2 cm above the same target).
   const distance=Math.round(metres*100)/100
   const t=unit((distance-band.full)/(band.end-band.full))
-  // Keep fractional hits in the same tenths as both HUD damage counters.
-  return Math.round(damage*(1-(1-band.floor)*t)*10)/10
+  // Add up to 2 body or 3 head damage. Fade just the bonus from 15 to 20 m.
+  const bonus=id==='vx9'&&boosted ? unit((rain.end-distance)/(rain.end-band.full))/6 : 0
+  return Math.round(damage*(1-(1-band.floor)*t+bonus)*10)/10
 }
 
 // A decimal hit must not leave an invisible sliver of health or armour

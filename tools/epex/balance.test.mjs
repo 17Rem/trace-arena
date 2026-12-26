@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {gunIds,weaponNumbers} from './arsenal.mjs'
-import {handling,rangedDamage,damageRemainder,precisionCone,pelletRay,
+import {handling,rangedDamage,rainHit,streakHits,clearStreak,damageRemainder,precisionCone,pelletRay,
   startCycle,cycleLeft,pumpSwapSeconds} from './balance.mjs'
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' != '+b)
@@ -42,6 +42,65 @@ test('the data sheet uses the game rounding per body part, then sums pellets',()
   const pump={id:'sg12',dmgBody:16,dmgHead:16,pellets:8,rpm:82}
   close(weaponNumbers(pump,10).body,12.7*8)
   close(weaponNumbers(pump,18).head,32)
+})
+
+test('the fifth and later consecutive hits from the same shooter on one target earn the bonus',()=>{
+  const shooter={},other={},a={alive:true},b={alive:true}
+  const shot=(t,target=a,source=shooter,d=10)=>rainHit(source,target,t,d)
+  for(let i=0;i<4;i++){
+    assert.equal(shot(i*.06),false)
+    assert.equal(shot(i*.06,a,other),false)
+  }
+  assert.equal(shot(.24),true)
+  assert.equal(shot(.24,b,other),false)
+  assert.equal(shot(.30),true)
+  assert.equal(shot(.30,a,other),false)
+  assert.equal(streakHits(shooter,.30),5)
+  assert.equal(streakHits(other,.30),1)
+  assert.equal(shot(.36,null),false)
+  assert.equal(streakHits(shooter,.36),0)
+  assert.equal(shot(.42),false)
+  assert.equal(shot(.48,b),false)
+  assert.equal(streakHits(shooter,.48),1)
+  assert.equal(shot(.54,b,shooter,20),false)
+  assert.equal(streakHits(shooter,.54),0)
+})
+
+test('rain resets on time gaps, a dead target, slot changes or a new match',()=>{
+  const shooter={},target={alive:true}
+  function prime(){
+    for(let i=0;i<4;i++)rainHit(shooter,target,1+i*.06,10)
+    assert.equal(streakHits(shooter,1.18),4)
+  }
+  prime()
+  assert.equal(streakHits(shooter,1.36),4)
+  assert.equal(streakHits(shooter,1.361),0)
+  prime()
+  target.alive=false
+  assert.equal(streakHits(shooter,1.2),0)
+  target.alive=true
+  prime()
+  clearStreak(shooter)
+  assert.equal(streakHits(shooter,1.2),0)
+  prime()
+  assert.equal(streakHits(shooter,0),0)
+})
+
+test('rain adds two body or three head damage, fades by 20 m and leaves other guns alone',()=>{
+  const smg={id:'vx9',dmgBody:12,dmgHead:18,rpm:1020}
+  assert.deepEqual(weaponNumbers(smg,15,true),{body:14,head:21,scale:1.5,bodyDps:238,headDps:357})
+  for(const base of [12,18]){
+    let last=Infinity
+    for(let i=0;i<=3600;i++){
+      const d=i/100,normal=rangedDamage('vx9',base,d),boost=rangedDamage('vx9',base,d,true)
+      assert.ok(boost<=last&&boost>=normal)
+      if(i>=2000)assert.equal(boost,normal)
+      last=boost
+    }
+    for(const id of gunIds.slice(1))assert.equal(rangedDamage(id,base,6,true),rangedDamage(id,base,6))
+  }
+  assert.equal(weaponNumbers(smg,17.5,true).body,12.6)
+  assert.equal(weaponNumbers(smg,17.5,true).head,18.9)
 })
 
 test('decimal health costs settle to zero while partial damage is preserved',()=>{
