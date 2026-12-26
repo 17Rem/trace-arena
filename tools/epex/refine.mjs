@@ -101,7 +101,7 @@ export function refineModule(path,source,replace,splice) {
   // The scoreboard opens at the end of the step, after the trigger stats.
   patch('    this.stats.kills++;\n    if (bot.mpLocalBot)', '    this.stats.kills++;\n    this._goalMet=shouldSettle(this);\n    if (bot.mpLocalBot)')
   patch('    this.effects.killBurst(new THREE.Vector3(victim.pos.x,','    this._goalMet=shouldSettle(this);\n    this.effects.killBurst(new THREE.Vector3(victim.pos.x,')
-  patch('shooter.kills = (shooter.kills || 0) + 1; rewardArmor(this,shooter);','shooter.kills = (shooter.kills || 0) + 1; rewardArmor(this,shooter); this._goalMet=shouldSettle(this);')
+  patch('shooter.kills = (shooter.kills || 0) + 1; rewardKill(this,shooter);','shooter.kills = (shooter.kills || 0) + 1; rewardKill(this,shooter); this._goalMet=shouldSettle(this);')
   patch('  onBotHit(bot, hit, isHead, dmgOverride = null) {','  onBotHit(bot, hit, isHead, dmgOverride = null) {\n    if(this._goalMet || !bot.alive)return;')
   patch('  onEnemyShot(bot, muzzle, dir, dmg, wid, silent, target, pellets) {','  onEnemyShot(bot, muzzle, dir, dmg, wid, silent, target, pellets) {\n    if(this._goalMet)return;')
   // Enemy names stay depth-tested in the world. Damage bars project into

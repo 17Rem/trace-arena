@@ -11,7 +11,7 @@ SPEEDS={'vx9':.80,'tr9':.80,'kx4':.60,'rk9':.60,'p9':1,'sg12':.80,'sr50':.35,'cr
 HITS={
     'vx9':{15:(12,18),25:(10.5,15.8),35:(9,13.5),50:(9,13.5)},
     'tr9':{20:(16,24),30:(14.4,21.6),40:(12.8,19.2),50:(12.8,19.2)},
-    'kx4':{50:(13,26)},'rk9':{50:(20,40)},'p9':{50:(45,80)},'sr50':{50:(110,220)}
+    'kx4':{50:(13,26)},'rk9':{50:(20,40)},'p9':{50:(45,80)},'sr50':{50:(75,225)}
 }
 
 SWAPS="""()=>{
@@ -31,12 +31,14 @@ SWAPS="""()=>{
         if(g.activeSlot===1 && g.switchCd===0 && !g.gun.swapping()) {
           if(ready===undefined){
             ready=now()
+            if(g.aiming || g.gun.ads>0)throw Error('Inherited ADS after '+a+' to '+b)
             if(b!=='sr50' && b!=='sg12'){
               mouse8(true);mouse8(false)
               if(g.stats.shots!==1 || g.settings.weapon!==b)throw Error('Cannot fire '+b+' after '+a)
             }
           }
           if(!ads || g.gun.ads>.9999){full=now();break}
+          if(!g.aiming){mouse8(false,2);mouse8(true,2)}
         }
         tick()
       }
@@ -175,7 +177,7 @@ DISTANCE="""()=>{
        p.shield=0;p.hp=p.maxHp=1000;p.spawnProtect=0
        const start=b.pos.clone().setY(1.62)
        const dir=p.pos.clone().setY(y).sub(start).normalize()
-       g.onEnemyShot(b,start,dir,({vx9:12,tr9:16,kx4:13,rk9:20,p9:45,sr50:110,sg12:16})[id],id,false,p)
+       g.onEnemyShot(b,start,dir,({vx9:12,tr9:16,kx4:13,rk9:20,p9:45,sr50:75,sg12:16})[id],id,false,p)
        rows.push({id,d,head,dealt,received:1000-p.hp,hits,metres,shots:g.stats.shots,heads:g.stats.heads})
        g.segWorld=wall;Math.random=rand
        mouse8(false,2);step8(310,false)
@@ -269,6 +271,82 @@ DECIMALS="""()=>{
 }"""
 
 
+LOADOUT="""()=>{
+  const g=__rangeGame,p=g.player,b=g.bots[0],pose=()=>[g.gun.current,g.aiming,g.gun.ads]
+  if(!p.alive)throw Error('Swap checks need a live player')
+  const ads=[],kills=[],snipe=[]
+  for(const mode of ['hold','toggle'])for(const start of [1,3,13]){
+    g.settings.aimMode=mode
+    gun8('kx4',4,false,0,1000)
+    g.ammo.kx4.mag=start
+    const press=()=>{mouse8(true,2);if(mode==='toggle')mouse8(false,2)}
+    press();step8(340,false);mouse8(true);step8(74,false);mouse8(false)
+    key8('Digit2');step8(950,false)
+    const after=pose()
+    if(mode==='hold')mouse8(false,2)
+    press();step8(350,false)
+    ads.push({mode,start,after,again:pose()})
+    if(mode==='hold')mouse8(false,2)
+    else if(g.aiming)press()
+    step8(330,false)
+  }
+  g.settings.aimMode='hold'
+  // The previous look must not survive a swap. An intentional second
+  // click while the first model is lowering should still be honoured.
+  gun8('kx4');mouse8(true,2);step8(350,false);key8('Digit2')
+  step8(30,false);mouse8(false,2);mouse8(true,2);step8(920,false)
+  const early=pose();mouse8(false,2);step8(300,false)
+  for(const [id,other,slot] of [['kx4','vx9',0],['vx9','kx4',1],['kx4','kx4',1],['kx4','kx4',0]]){
+    gun8(id,4,false,0,10)
+    g.slots=slot?[other,id]:[id,other]
+    g.activeSlot=slot;g.resetAmmo();g.renderSlotHud()
+    if(other===id)g._slotMagSave[1-slot]={mag:0,reserve:50}
+    const clip=()=>other===id?g._slotMagSave[1-slot]:g.ammo[other]
+    clip().mag=slot?0:1;g.ammo[id].mag=7;p.shield=slot?11:100;p.hp=67
+    mouse8(true,2);step8(330,false)
+    const stowed=g.hud.el.wSlots.children[1-slot]
+    if(!stowed.classList.contains('loading'))throw Error('Expected a pending stow job')
+    mouse8(true);mouse8(false)
+    const row={id,other,slot,active:g.ammo[id].mag,mag:clip().mag,hp:p.hp,shield:p.shield,killed:!b.alive,
+      hud:+stowed.dataset.mag,pending:!!g._stowed[1-slot],label:document.getElementById('armor-return').textContent}
+    key8(slot?'Digit1':'Digit2');mouse8(false,2);step8(760,false)
+    row.drawn=g.ammo[other].mag;row.after=g.activeSlot
+    kills.push(row)
+  }
+  // Start from full purple armour, re-centre between bolt cycles and
+  // record actual damage and the number of shots needed for a kill.
+  for(const head of [false,true]){
+    gun8('sr50',8,head,100,100)
+    mouse8(true,2);step8(470,false)
+    const shots=[]
+    for(let i=0;i<3&&b.alive;i++){
+      p.pitch=Math.atan2((head?1.6:1.05)-g.camera.position.y,8)-g.feel.pitch
+      p.yaw=-g.feel.yaw
+      step8(16,false);mouse8(true);step8(8,false);mouse8(false)
+      shots.push([b.alive,Math.max(0,b.hp)+b.shield,g.stats.hits,g.stats.dmg])
+      if(b.alive)step8(1450,false)
+    }
+    snipe.push(shots)
+    mouse8(false,2);step8(330,false)
+  }
+  return {ads,early,kills,snipe}
+}"""
+
+
+def check_loadout(result):
+    for r in result['ads']:
+        assert r['after']==['vx9',False,0] and r['again']==['vx9',True,1],r
+    assert result['early']==['vx9',True,1],result
+    for r in result['kills']:
+        cap=30 if r['other']=='kx4' else 27
+        assert r['killed'] and not r['pending'] and r['active']==6,r
+        assert r['hp']==67 and r['shield']==100 and r['after']==1-r['slot'],r
+        assert r['drawn']==r['mag']==r['hud']==cap,r
+        assert str(2-r['slot'])+' 号枪已装填' in r['label'],r
+    assert result['snipe']==[[[True,125,1,75],[True,50,2,150],[False,0,3,225]],[[False,0,1,225]]],result['snipe']
+    print('Swaps reset held and toggled ADS. Both slots, duplicate magazines and purple-armour kill thresholds OK.')
+
+
 def check_sheet(p,out):
     p.click('#menu-weapon-data')
     slider=p.locator('#catalog-metres')
@@ -315,9 +393,10 @@ def check_swaps(data):
         swapped=r['play']!='same'
         cap={'sr50':5,'sg12':7,'p9':8}[gun]
         assert len(r['log'])==2 and [s['slot'] for s in r['log']]==[0,int(swapped)],r
-        assert r['mag']==cap-2+int(swapped) and (not swapped or r['stowed']==cap-1),r
+        assert r['mag']==cap-2+int(swapped) and (not swapped or r['stowed']==cap-1+int(r['killed'])),r
         assert r['amber']==(gun!='p9'),r
-        assert not r['head'] and r['killed']==(gun!='p9'),r
+        assert not r['head'] and r['killed']==(gun=='sg12'),r
+        if gun=='sr50':assert r['damage']==150,r
         assert period<=r['ms']<=period+215,r
         if gun!='p9' and r['play']!='scoped':
             assert r['ms']<period+15,r
@@ -369,11 +448,12 @@ def main():
         rig(p,1)
         data={'swaps':p.evaluate(SWAPS),'duals':p.evaluate(DUALS),'speeds':p.evaluate(STRAFE,list(SPEEDS)),
               'interrupts':p.evaluate(INTERRUPTS),'zoom':p.evaluate(ZOOM),'distances':p.evaluate(DISTANCE),
-              'bursts':p.evaluate(BURSTS),'decimals':p.evaluate(DECIMALS)}
+              'bursts':p.evaluate(BURSTS),'loadout':p.evaluate(LOADOUT),'decimals':p.evaluate(DECIMALS)}
         (out/'metrics.json').write_text(json.dumps(data,indent=2),'utf8')
         check_swaps(data)
         check_hits(data)
         check_bursts(data['bursts'])
+        check_loadout(data['loadout'])
 
 
 if __name__=='__main__':

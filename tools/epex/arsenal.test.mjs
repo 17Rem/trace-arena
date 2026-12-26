@@ -30,7 +30,7 @@ test('retired IDs migrate without clobbering a retained gun or an intentional pa
 })
 
 test('the readout is computed from the same hits, including fractional head damage',()=>{
-  assert.deepEqual(gunIds.map(headScale),[1.5,1.5,2,2,80/45,1,2,2])
+  assert.deepEqual(gunIds.map(headScale),[1.5,1.5,2,2,80/45,1,3,2])
   const smg=weaponNumbers({id:'tr9',dmgBody:16,dmgHead:24,rpm:720})
   assert.equal(smg.head,24)
   assert.equal(smg.bodyDps,192)
@@ -40,8 +40,8 @@ test('the readout is computed from the same hits, including fractional head dama
   const ray=weaponNumbers({id:'cr7',dmgBody:120,dmgHead:240,laserDur:.9,rpm:40})
   assert.equal(ray.bodyDps,80)
   assert.equal(ray.headDps,160)
-  const rows=gunStats({id:'sr50',dmgBody:110,dmgHead:220,rpm:46})
-  assert.deepEqual(rows.slice(0,3),[['头部','220'],['躯干','110'],['下半身','110']])
+  const rows=gunStats({id:'sr50',dmgBody:75,dmgHead:225,rpm:46})
+  assert.deepEqual(rows.slice(0,3),[['头部','225'],['躯干','75'],['下半身','75']])
 })
 
 test('one shared mesh for each bot gun, with the physical muzzle at the front',()=>{

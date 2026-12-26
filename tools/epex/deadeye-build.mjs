@@ -7,14 +7,13 @@ export function patchDeadeye(path,src,replace){
     if(handling[w.id]?.cycle)return precisionCone`)
     patch('    if (now < this.cycles[w.id]?.until)', '    if (!w.duel && now < this.cycles[w.id]?.until)')
     patch('    startCycle(this,w,now);','    if(!w.duel)startCycle(this,w,now);')
-    patch('    this.pitch += pitch * DEG;\n    this.yaw += yaw * DEG;',`    if(w.duel){
+    patch('    if(ctx.deterministic){',`    if(w.duel){
       const up=w.id==='kx4'?(this.idx<=3?.09:.17):w.fan?.48:w.id==='sr50'&&!ads?.08:0;
-      this.pitch+=up*DEG*recScale;
-      if(w.fan)this.yaw+=rndR(-.22,.22)*DEG*recScale;
-    }else{
+      pitch=up*recScale;
+      yaw=w.fan?rndR(-.22,.22)*recScale:0;
       this.pitch+=pitch*DEG;
       this.yaw+=yaw*DEG;
-    }`)
+    }else if(ctx.deterministic){`)
   }
   if(path==='range/game/hud.js'){
     patch('this.el.wMode.textContent=fireMode(w);','this.el.wMode.textContent=w.duelInfo||fireMode(w);')

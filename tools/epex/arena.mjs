@@ -89,7 +89,14 @@ export function patchArena(path,source,replace,splice){
   for(const key of ['id','kind']){
     patch(`${key} === 'smoke' ? 14000`,`${key} === 'smoke' ? ${smokeSeconds*1000}`)
   }
+  source="import {clearKick,resetSweep,trackSweep,profiles} from 'epex-extra/recoil.mjs';\n"+source
   source="import {useStim,botPool,kitPool,botStim,stimHud} from 'epex-extra/stim.mjs';\n"+source
+  // Old range presets can carry unequal shield tiers. Arena spawns share
+  // purple armour. Leave the saved range preferences untouched.
+  patch('    // 护甲与武器：用本地靶场口径（单人无服务端权威）\n    const armorTier = ARMOR_TIERS[this.settings.armor] || ARMOR_TIERS.purple;',
+    '    const armorTier=(this.duelMode && ARMOR_TIERS[this.settings.armor]) || ARMOR_TIERS.purple;')
+  patch("    const tdm = this.mpMode === 'tdm';\n    const tier = ARMOR_TIERS[this.settings.botArmor] || ARMOR_TIERS.purple;",
+    "    const tdm = this.mpMode === 'tdm';\n    const tier=(this.duelMode && ARMOR_TIERS[this.settings.botArmor]) || ARMOR_TIERS.purple;")
   // Reset any exit animation before releasing the actor on map changes.
   patch('      this.scene.remove(b.group);',
     '      b.clearPhysicsRagdoll();\n      this.scene.remove(b.group);')
@@ -100,9 +107,27 @@ export function patchArena(path,source,replace,splice){
   patch("!t.closest('.menu-nav')","!t.closest('.menu-nav, .trace-rail, .arena-dialog')")
   patch('    this._mpLastSrvWeapon = null;\n    this.setMap(prevMap);','    this._mpLastSrvWeapon=null;this.lobby?.sync();\n    this.setMap(prevMap);')
   patch('  updatePlaying(dt, now) {','  updatePlaying(dt, now) {\n    if(this.traceModal)return;')
-  patch('  simulatePlaying(dt, now) {','  simulatePlaying(dt, now) {\n    const originalYaw=this.player.yaw,originalPitch=this.player.pitch;')
-  patch('    // 移动输入：全部走可自定义绑定（每动作两键）',
-    '    const inputTurn=originalYaw-p.yaw;\n    if(p.alive && this.settings.weapon!=="kn")counterRecoil(p,this.feel,originalPitch,originalYaw);\n    // 移动输入：全部走可自定义绑定（每动作两键）')
+  // Collect manual horizontal movement before any touch/gamepad assistance.
+  patch('  simulatePlaying(dt, now) {',`  simulatePlaying(dt, now) {
+    const originalYaw=this.player.yaw,originalPitch=this.player.pitch;
+    this.manualPan=0;`)
+  patch('      let dx = look.dx, dy = look.dy;',
+    '      this.manualPan=look.dx*(this.settings.invertX?-1:1);\n      let dx = look.dx, dy = look.dy;')
+  patch('      p.yaw -= this.mouseDX * gain * invX;',
+    '      this.manualPan+=this.mouseDX*gain*invX;\n      p.yaw -= this.mouseDX * gain * invX;')
+  patch('      let dx = this.touchDX, dy = this.touchDY;',
+    '      this.manualPan+=(this.touchDX+this.gyroDX)*SENS_BASE*scale*invX;\n      let dx = this.touchDX, dy = this.touchDY;')
+  patch('    // 移动输入：全部走可自定义绑定（每动作两键）',`    const inputTurn=originalYaw-p.yaw;
+    this.pendingYaw=-inputTurn;
+    this.pendingPitch=p.pitch-originalPitch;
+    if(p.alive&&!this.duelMode&&profiles[this.settings.weapon]&&this.aiming&&this.gun.ads>=.9
+       &&!this.reloading&&this.switchCd<=0&&!this._queuedWeaponSwitch){
+      trackSweep(this.feel,this.manualPan,dt);
+    }else resetSweep(this.feel);
+    if(p.alive && this.settings.weapon!=="kn")counterRecoil(p,this.feel,originalPitch,originalYaw);
+    // 移动输入：全部走可自定义绑定（每动作两键）`)
+  patch('    this.feel.pitch = clamp(this.feel.pitch, -0.5, 0.5);',
+    '    this.pendingPitch=this.pendingYaw=0;\n    this.feel.pitch = clamp(this.feel.pitch, -0.5, 0.5);')
   patch('    // 跟枪误差\n    if (this.firing) {','    // Training keeps its original range score.\n    if (!this.mpLocalSim && this.firing) {')
   patch('    updateLabels(this);','    updateLabels(this);\n    if(this.mpLocalSim)this.review.step(dt,inputTurn);')
   patch('    this.menuOpen = true;\n    this.firing = false;', '    this.menuOpen = true;this.review?.cut();\n    this.firing = false;')
@@ -154,14 +179,16 @@ export function patchArena(path,source,replace,splice){
   // The next frame may zoom out but never drags the view back to pre-burst aim.
   patch('  get aiming() {',`  keepHeading(){
     const p=this.player,f=this.feel;
+    clearKick(f);
     if(!p?.alive || this.state!=='playing' || this.mpKillcamPlay)return;
     if(f.pitch || f.yaw || f.camShake || f.shake){
       const last=this.camera.rotation;
       // When input and a final shot land together, only keep kick that was
       // already on the screen. Never inherit the third-person orbit camera.
       if(!this.thirdPerson){
-        p.pitch=clamp(last.x,-1.45,1.45);
-        p.yaw=last.y;
+        // Empty-mag auto reload runs between the look update and render.
+        p.pitch=clamp(last.x+(this.pendingPitch||0),-1.45,1.45);
+        p.yaw=last.y+(this.pendingYaw||0);
       }else{
         p.pitch=clamp(p.pitch+f.pitch,-1.45,1.45);
         p.yaw+=f.yaw;
@@ -177,6 +204,9 @@ export function patchArena(path,source,replace,splice){
   dropEmptySight(){
     if(!this.drySight)return;
     if(this.settings.aimMode==='toggle')this.aiming=false;
+    this.clearTouchToggle();
+  }
+  clearTouchToggle(){
     if(this._touchAimToggled?.size){
       for(const src of this._touchAimToggled){
         const key=src.slice(4);
@@ -185,17 +215,32 @@ export function patchArena(path,source,replace,splice){
         this.touch?.root?.querySelector('[data-tkey="'+CSS.escape(key)+'"]')?.classList.remove('pressed');
       }
       this._touchAimToggled.clear();
+      this._touchTogglePending=false;
       this._touchAim=this._touchAimHeld.size>0;
+      if(!this._touchAim&&!this.keyHit(...(this.settings.keys.aim||[])))this._aimDown=false;
       this.aiming=false;
     }
   }
   get aiming() {`)
   patch('return this._aimRequested && !this._queuedWeaponSwitch','return this._aimRequested && !this._waitAimUp && !this.drySight && !this._queuedWeaponSwitch')
   patch('    this._aimDown = aim;', '    this._aimDown = aim;\n    if(!aim)this._waitAimUp=false;\n    this.dropEmptySight();')
-  patch('  deferWeaponSwitch(id, slot = null) {','  deferWeaponSwitch(id, slot = null) {\n    this.keepHeading();')
+  // Retire held/toggled ADS once on input. Keep the queue visible until
+  // setWeapon commits it so a fresh press during lowering is respected.
+  patch('      this._queuedWeaponSwitch = null;\n      if (this.player.alive) {',
+    '      if (!this.player.alive) this._queuedWeaponSwitch=null;\n      if (this.player.alive) {')
+  patch('  deferWeaponSwitch(id, slot = null) {',`  deferWeaponSwitch(id, slot = null) {
+    this.keepHeading();
+    if(!this._queuedWeaponSwitch || this.gun.ads>0){
+      this.clearTouchToggle();
+      this._waitAimUp=!!this._aimDown;
+      this.aiming=false;
+      this._releaseFire.clear();
+      this._releaseFirePending=false;
+    }`)
   patch('    // 允许开着镜换弹（瞄准姿态保持）\n    const empty = slot.mag <= 0;',`    const empty = slot.mag <= 0;
     this.keepHeading();
     if(!empty){
+      this.clearTouchToggle();
       this._waitAimUp=!!this._aimDown;
       this.aiming=false;
     }`)

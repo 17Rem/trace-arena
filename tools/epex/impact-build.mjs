@@ -93,6 +93,8 @@ export function patchImpact(path,src,replace,splice){
   patch('  onBotHit(bot, hit, isHead, dmgOverride = null) {',
     '  onBotHit(bot, hit, isHead, dmgOverride = null, batch = null, melee = false) {')
   patch('this.onBotHit(best.b, hit, false, w.dmgBody);','this.onBotHit(best.b, hit, false, w.dmgBody, null, true);')
+  patch('    if (res.killed) this.onBotKilled(bot);\n  }\n\n  /* ---------- 充能步枪',
+    '    if (res.killed) this.onBotKilled(bot,melee);\n  }\n\n  /* ---------- 充能步枪')
   patch('    this.stats.hits++;\n    if (isHead) this.stats.heads++;',
     '    if(batch)pelletImpact(batch,isHead,res);\n    else feedback(this,isHead,res,null,melee);')
   patch('    this.audio.hit(isHead, res.hadShield, res.broke);\n','')

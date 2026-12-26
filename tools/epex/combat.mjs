@@ -54,13 +54,14 @@ export function clearStow(g) {
   g._dryAfter = null
 }
 
-export function tickMagazines(g, dt) {
+export function tickMagazines(g, dt, finishSlot = -1) {
   const alive = g.player.alive && g.state === 'playing'
   const slots = g.hud?.el?.wSlots?.children
   const guns = g.slots
   if (!guns || !g._capacity) return
   if (!alive || !g._stowed) clearStow(g)
   for (let index=0;index<2;index++) {
+    if (finishSlot >= 0 && finishSlot !== index) continue
     const id = guns[index], cap = g._capacity[id]
     const active = index === g.activeSlot && g.settings.weapon === id
     const clip = slotMagazine(g,index)
@@ -71,7 +72,7 @@ export function tickMagazines(g, dt) {
     } else {
       if (job?.clip !== clip || job.id !== id) job = {id,clip,time:0}
       job.time += dt
-      if (job.time >= STOW_SECONDS - 1e-7) {
+      if (index === finishSlot || job.time >= STOW_SECONDS - 1e-7) {
         const missing = cap - clip.mag
         const added = g.infAmmoActive() ? missing : Math.min(clip.reserve, missing)
         clip.mag += added
@@ -109,6 +110,7 @@ export function tickMagazines(g, dt) {
       }
     }
   }
+  if (finishSlot >= 0) return
   // Auto reload belongs to the currently held magazine and uses game time.
   // There is no pending setTimeout left behind on switching guns or dying.
   const id = g.settings.weapon, clip = g.ammo[id]
@@ -122,15 +124,36 @@ export function tickMagazines(g, dt) {
   if (g._dryAfter.wait <= 0 && g.switchCd <= 0) g.startReload()
 }
 
-export function rewardArmor(g, killer) {
-  if (!g.mpLocalSim || !killer?.alive || killer.hp <= 0 || !killer.maxShield) return 0
-  const gain = Math.max(0,killer.maxShield-killer.shield)
-  killer.shield = killer.maxShield
-  if (killer === g.player && gain > 0) {
-    g.hud.setVitals(killer.shield,killer.hp)
+// A kill completes the other slot's ordinary reload without resetting
+// trigger gates, pump / bolt cycles, or the magazine that earned the kill.
+function reloadOther(g,killer){
+  if(g.duelMode || !g._capacity)return 0
+  if(killer!==g.player){
+    const job=killer._stowedBot
+    if(job && job.id!==killer.fireWeapon && g._capacity[job.id]){
+      killer._matchMags[job.id]=g._capacity[job.id]
+      killer._stowedBot=null
+    }
+    return 0
+  }
+  if(g.settings.weapon==='kn' || g.settings.weapon!==g.slots[g.activeSlot])return 0
+  const other=1-g.activeSlot,clip=slotMagazine(g,other)
+  if(!clip || clip.mag>=g._capacity[g.slots[other]])return 0
+  const before=clip.mag
+  tickMagazines(g,0,other)
+  return clip.mag>before?other+1:0
+}
+
+export function rewardKill(g, killer, melee=false) {
+  if (!g.mpLocalSim || !killer?.alive || killer.hp <= 0) return 0
+  const loaded=melee?0:reloadOther(g,killer)
+  const gain = Math.max(0,(killer.maxShield||0)-killer.shield)
+  if(gain)killer.shield = killer.maxShield
+  if (killer === g.player && (gain || loaded)) {
+    if(gain)g.hud.setVitals(killer.shield,killer.hp)
     const cue = document.getElementById('armor-return')
     if (cue) {
-      cue.textContent = '击杀回甲  +' + Math.round(gain)
+      cue.textContent = [gain?'击杀回甲 +'+Math.round(gain):'',loaded?loaded+' 号枪已装填':''].filter(Boolean).join(' · ')
       g._shieldAnim?.cancel()
       g._shieldAnim = cue.animate([
         {opacity:0, transform:'translateY(6px)'},

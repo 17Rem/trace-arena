@@ -73,6 +73,10 @@ function table(src,shared,replace){
         row=replace(row,'climb: 1.55, wobble: 0.20','climb: 1.30, wobble: 0.20')
       }
     }
+    if(id==='sr50'){
+      const key=shared?'dmg: ':'dmgBody: '
+      row=replace(row,key+'110,',key+profile.body+',')
+    }
     if(id==='sg12'&&!shared){
       row=replace(row,'vmMuzzleAds: 1.0, vmAdsStab: 1.0,','vmMuzzleAds: 0.075, vmAdsStab: 1.0,')
       row=replace(row,'pellets: 8, pelletSpread: 3.0,','pellets: 8,')
@@ -124,7 +128,13 @@ export function patchWeapons(path,src,replace,splice){
   }
   if(path==='range/game/feel.js'){
     src="import {handling,precisionCone,startCycle} from 'epex-extra/balance.mjs';\n"+src
-    patch('const amp = Math.min(1, t / 10) * 0.6;', "const amp = Math.min(1, t / 10) * (handling[w.id]?.sway ?? .6);")
+    src="import {automaticKick,advanceKick,clearKick} from 'epex-extra/recoil.mjs';\n"+src
+    for(const method of ['reset','clear','setWeapon']){
+      const start='  '+method+'() {'
+      patch(start,start+'\n    clearKick(this);')
+    }
+    patch('    if (!(holdRecoil && trigger)) {',
+      '    advanceKick(this,dt,holdRecoil && trigger);\n    if (!(holdRecoil && trigger)) {')
     patch('    this.shots = 0;', '    this.shots = 0;\n    this.cycles = Object.create(null);')
     patch('    const interval = 60000 / w.rpm;',
       '    if (now < this.cycles[w.id]?.until) return false;\n    const interval = 60000 / w.rpm;')
@@ -134,7 +144,21 @@ export function patchWeapons(path,src,replace,splice){
       `  spreadDeg(w, ads, state = {}) {
     if(handling[w.id]?.cycle)return precisionCone(w,this.spread,ads,state.scope??0,state);
     const {speed=0,onGround=true,crouch=0,crouchHeld=false}=state;`)
-    patch('    const table = w.pattern;', "    this.returnRate=w.id==='p9'?14:5;\n    const table = w.pattern;")
+    cut('    const table = w.pattern;','    const spread = this.spreadDeg(',`    this.returnRate=w.id==='p9'?14:5;
+    this.idx++;
+    this.shots++;
+    let pitch,yaw;
+    if(ctx.deterministic){
+      ({pitch,yaw}=automaticKick(this,w,ads,recScale,rndR));
+    }else{
+      const p=w.pattern[(this.idx-1)%w.pattern.length];
+      const gain=recScale*(ads?(w.adsPitchMul??.32):1);
+      pitch=(p[1]+rndR(-.09,.09))*gain*(w.kind==='狙击枪'?2.5:5);
+      yaw=(p[0]+rndR(-.07,.07))*gain*1.5;
+      this.pitch+=pitch*DEG;
+      this.yaw+=yaw*DEG;
+    }
+`)
     patch('const k = 1 - Math.exp(-5.0 * dt);','const k = 1 - Math.exp(-(this.returnRate||5)*dt);')
   }
   if(path==='range/game/gun-mesh-batch.js'){
@@ -184,6 +208,7 @@ export function patchWeapons(path,src,replace,splice){
   }
   if(path==='range/game/main.js'){
     src="import {pelletRay,pumpSwapSeconds,clearStreak} from 'epex-extra/balance.mjs';\n"+src
+    src="import {recoilScale} from 'epex-extra/recoil.mjs';\n"+src
     patch('    this.feel.setWeapon();','    clearStreak(this.player);\n    this.feel.setWeapon();')
     patch('    this.reloadWeapon = id;','    clearStreak(this.player);\n    this.reloadWeapon = id;')
     patch('    this.updateHUD(false);','    updateStreakHud(this);\n    this.updateHUD(false);')
@@ -213,6 +238,7 @@ export function patchWeapons(path,src,replace,splice){
       "if (!this.settings.gfx.shells || ['p9','cr7','tr9'].includes(mapWeaponFromServer(msg.weapon))) return;")
     patch('    if (this.settings.gfx.shells) {\n      const carry = new THREE.Vector3(this.player.vel.x,',
       "    if (id!=='p9' && id!=='cr7' && id!=='tr9' && this.settings.gfx.shells && !this.scopes?.hideModel(id)) {\n      const carry = new THREE.Vector3(this.player.vel.x,")
+    src="import {renderRecoil} from 'epex-extra/recoil-view.js';\n"+src
     src="import {gunId,savedPair,renderWeaponData,updateStreakHud} from 'epex-extra/arsenal.mjs';\n"+src
     patch('SKIN_ORDER, SKIN, SKIN_WEAPON_IDS, ','')
     patch('cachedGeo, applySkinPalette','cachedGeo')
@@ -220,6 +246,7 @@ export function patchWeapons(path,src,replace,splice){
     d.weapon=d.weapon==='kn'?'kn':gunId(d.weapon,d.slot1);
     delete d.skin;delete d.skinMap;
 `)
+    patch('    d.recScale = 0.4;', '    d.recScale = recoilScale;')
     cut("    const skinWrap = $('skin-row');",'    this._skinCat = this._skinCat','')
     cut("    bindRow(skinWrap, 'skin',","    bindRow(dotWrap, 'dot',",'')
     cut("    document.querySelectorAll('[data-skin]')","    document.querySelectorAll('[data-skinweapon]')",'')
@@ -271,12 +298,14 @@ export function patchWeapons(path,src,replace,splice){
       sync.observe(canvas);
       this._skinPrev.resizeObserver=sync;
     }`)
+    patch('        sp.renderer.render(sp.scene, sp.camera);',
+      "        if(!sp.renderer.domElement.classList.contains('comparing'))sp.renderer.render(sp.scene,sp.camera);")
     patch('if (sp.idleT > 2) sp.holder.rotation.y += dt * 0.8;', 'if(sp.idleT>3)sp.holder.rotation.y+=dt*.38;')
     patch('renderer.toneMappingExposure = 1.15;\n    const scene = new THREE.Scene();\n    scene.add(new THREE.HemisphereLight(0xbcd2dc, 0x23282a, 2.4));',
       'renderer.toneMappingExposure = 1.28;\n    const scene = new THREE.Scene();\n    scene.add(new THREE.HemisphereLight(0xe3f4ff,0x788da2,2.75));')
     cut('      // 后坐力显示值 =','      const renderCats =','')
     cut('    const ids = WEAPON_ORDER;', '  _syncSkinPreviewSize() {',
-      "    renderWeaponData(w,$('weapon-summary'),el);\n  }\n\n")
+      "    renderWeaponData(w,$('weapon-summary'),el);\n    renderRecoil(w,WEAPONS,$('catalog-preview'));\n  }\n\n")
     src=src.replaceAll('menu-skins','menu-weapon-data').replaceAll('skin-','catalog-')
       .replaceAll('skinweapon','catalogweapon').replaceAll('skincat','catalogcat')
       .replaceAll('SkinPreview','CatalogPreview').replaceAll('SkinStats','CatalogStats')

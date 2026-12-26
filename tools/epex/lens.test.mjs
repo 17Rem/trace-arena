@@ -16,7 +16,7 @@ function encounter(gunId){
     _switchT:0,spawnProtect:.3,model:{rotation:{}},muzzle:{getWorldPosition:()=>muzzle},
     botFireFX(){},action:'strafe'}
   newSight(bot)
-  const gun={id:gunId,auto:false,rpm:46,dmgBody:110}
+  const gun={id:gunId,auto:false,rpm:46,dmgBody:75}
   const shots=[]
   const ctx={time:0,game:{segWorld:()=>false},canSee:()=>true,
     fireEnemy(b,eye,dir){

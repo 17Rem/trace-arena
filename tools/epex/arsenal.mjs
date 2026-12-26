@@ -1,3 +1,4 @@
+import {profiles} from './recoil.mjs'
 import {handling,rangedDamage,rain,streakHits} from './balance.mjs'
 
 // Stable IDs preserve loadouts, animations, sounds and replay samples intact.
@@ -35,6 +36,7 @@ export function savedPair(values){
 export function gunSpec(w){
   if(w.knife)return '近战 · 挥砍'
   if(w.id==='vx9')return w.mag+' 发　'+w.rpm+' RPM　连中同一目标 '+rain.setup+' 发后增伤'
+  if(w.id==='kx4')return w.mag+' 发　'+w.rpm+' RPM　开镜前 '+profiles.kx4.straight+' 发只上抬'
   if(w.id==='rk9')return w.mag+' 发　'+w.rpm+' RPM　躯干 '+w.dmgBody+'　头部 '+w.dmgHead
   if(w.id==='p9')return '1× 红点　'+w.mag+' 发　身体 '+w.dmgBody+'　头部 '+w.dmgHead+'　腰射无散布'
   if(w.id==='cr7')return '持续光束　'+w.mag+' 格　按住 '+w.laserDur+' 秒　'+(w.laserTicks*w.laserDmg)+' + '+w.finDmg+' 伤害'
@@ -68,7 +70,7 @@ export function fireMode(w){
 // These values drive both client and shared weapon tables during the build.
 // The charge rifle applies its multiplier to every tick and to the finisher.
 const headScales={vx9:1.5,tr9:1.5,kx4:2,rk9:2,p9:revolverSpec.head/revolverSpec.body,
-  sg12:1,sr50:2,cr7:2,kn:1}
+  sg12:1,sr50:3,cr7:2,kn:1}
 export const headScale=id=>headScales[id]??1
 const fmt=n=>String(Math.round(n*100)/100)
 export function weaponNumbers(w,metres=0,boosted=false){
@@ -95,8 +97,9 @@ function damageNote(w,band){
     return w.pellets?range+' · '+w.pellets+' 颗全中 · 双喷间隔 '+fmt(60/w.rpm)+' 秒':range+' · 中间逐步降低'
   }
   if(w.id==='cr7')return '完整一束 · '+w.laserTicks+' × '+w.laserDmg+' 持续伤害 + '+w.finDmg+' 收尾 · 每束 2 格'
-  if(w.id==='rk9')return '重弹步枪 · 远近伤害相同 · 连射时向下压枪'
-  if(w.id==='sr50')return '完全开镜时精度最高 · 双狙间隔 '+fmt(60/w.rpm)+' 秒'
+  if(w.id==='kx4')return '轻型步枪 · 开镜前 '+profiles.kx4.straight+' 发只上抬 · 远近伤害相同'
+  if(w.id==='rk9')return '重弹步枪 · 单发伤害高 · 远近伤害相同'
+  if(w.id==='sr50')return '满血紫甲 · 躯干 3 枪，头部 1 枪 · 双狙间隔 '+fmt(60/w.rpm)+' 秒'
   if(w.id==='p9')return '腰射无散布 · 1× 红点'
   return '单发伤害 · 躯干与下半身共用命中区'
 }

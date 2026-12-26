@@ -142,7 +142,7 @@ export function upgradeModule(path,source,replace,splice) {
   patch('        if (nearEnemy < 14) continue;', '        if (nearEnemy < 14 || nearMate < 3) continue;')
   patch('      for (const o of enemies) d = Math.min(d, Math.hypot(o.pos.x - x, o.pos.z - z));',
      '      for (const o of others) d = Math.min(d, Math.hypot(o.pos.x - x, o.pos.z - z));')
-  source = "import {hipVertical,scopeVertical,mouseRadians,counterRecoil,clearStow,selectMagazine,tickMagazines,rewardArmor} from 'epex-extra/combat.mjs';\n"+source
+  source = "import {hipVertical,scopeVertical,mouseRadians,counterRecoil,clearStow,selectMagazine,tickMagazines,rewardKill} from 'epex-extra/combat.mjs';\n"+source
   patch('const APEX_SENS_MUL = 0.55;', 'const MAG_CAPACITY = Object.fromEntries(Object.entries(WEAPONS).map(([id,w]) => [id, w.mag]));')
   patch('this._adaptiveResolution = new AdaptiveResolution();', 'this._capacity = MAG_CAPACITY;\n    this._adaptiveResolution = new AdaptiveResolution();')
   // Don't reinterpret saved Apex settings as OW settings. Leave binds, volume,
@@ -210,10 +210,10 @@ export function upgradeModule(path,source,replace,splice) {
   section('    // 崩完才换弹：延迟到崩 FX 结束', '  }\n\n  /** 每帧：按住滋')
   patch('    this.switchCd = Math.max(0, this.switchCd - dt);',
     '    this.switchCd = Math.max(0, this.switchCd - dt);\n    tickMagazines(this,dt);')
-  patch('  onBotKilled(bot) {', '  onBotKilled(bot) {\n    if (bot.mpLocalBot) rewardArmor(this,this.player);')
-  patch('  onBotKilledByBot(victim, shooter) {','  onBotKilledByBot(victim, shooter) {\n    if (shooter?.mpLocalBot) rewardArmor(this,shooter);')
+  patch('  onBotKilled(bot) {', '  onBotKilled(bot,melee=false) {\n    if (bot.mpLocalBot) rewardKill(this,this.player,melee);')
+  patch('  onBotKilledByBot(victim, shooter) {','  onBotKilledByBot(victim, shooter) {\n    if (shooter?.mpLocalBot) rewardKill(this,shooter);')
   patch('if (this.mpLocalSim && shooter?.mpLocalBot) shooter.kills = (shooter.kills || 0) + 1;',
-    'if (this.mpLocalSim && shooter?.mpLocalBot) {shooter.kills = (shooter.kills || 0) + 1; rewardArmor(this,shooter);}')
+    'if (this.mpLocalSim && shooter?.mpLocalBot) {shooter.kills = (shooter.kills || 0) + 1; rewardKill(this,shooter);}')
   patch('      this.deaths++;\n      this.audio.kill(this.settings.weapon);',
     '      this.deaths++;\n      this.cancelReload();\n      clearStow(this);\n      this.audio.kill(this.settings.weapon);')
   return source

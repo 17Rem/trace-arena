@@ -34,7 +34,7 @@ export function bindLobby(g){
     for(const button of difficulty)button.setAttribute('aria-pressed',String(button===chosen))
     $('sg-skill-note').textContent=bots?skill.note:'人数为零时可自由探索地图'
     $('preset-summary').textContent=[label,bots?skill.name+' × '+bots:'人机 × 0',bots?$('sg-kill').value+' 杀获胜':'自由探索'].join('　·　')
-    document.querySelector('.trace-rail p').textContent=mode==='duel'?'四选一，每条命用一把枪，率先达标获胜。':'击杀回满护甲，3 秒死亡回放可跳过。'
+    document.querySelector('.trace-rail p').textContent=mode==='duel'?'四选一，每条命用一把枪，率先达标获胜。':'击杀回满紫甲，枪械击杀再装满另一把枪。'
     studio.load(g.armory.selection(mode).guns[0])
   }
   for(const button of modes)button.onclick=()=>chips.find(b=>b.dataset.v===button.dataset.mode).click()

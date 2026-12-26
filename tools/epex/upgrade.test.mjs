@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {hipVertical,scopeVertical,mouseRadians,selectMagazine,slotMagazine,clearStow,
-  tickMagazines,rewardArmor,STOW_SECONDS} from './combat.mjs'
+  tickMagazines,rewardKill,STOW_SECONDS} from './combat.mjs'
 import {fields,rotation,rampBlocks} from './fields.mjs'
 import {Navigation,distance} from './navigation.mjs'
 import {startPad,faceLane} from './deploy.mjs'
@@ -125,17 +125,42 @@ test('No dry reload during the final charge beam or before the blast has finishe
   run(g,1)
   assert.ok(g.reloading)
 })
+test('A bot kill tops up only the stowed magazine, even at full shield',()=>{
+  const g=inventory()
+  g.mpLocalSim=true
+  const bot={alive:true,hp:64,shield:100,maxShield:100,fireWeapon:'b',fdMag:4,
+    _matchMags:{a:2},_stowedBot:{id:'a',at:6}}
+  assert.equal(rewardKill(g,bot),0)
+  assert.deepEqual([bot.fdMag,bot._matchMags.a,bot._stowedBot,bot.hp],[4,27,null,64])
+  assert.equal(g.ammo.a.mag,27)
+})
+
+test('Melee, range, single-weapon and posthumous kills keep the spare reload timer',()=>{
+  for(const mode of ['melee','range','duel','dead']){
+    const g=inventory()
+    g.mpLocalSim=mode!=='range'
+    g.duelMode=mode==='duel'
+    Object.assign(g.player,{hp:66,alive:mode!=='dead',shield:100,maxShield:100})
+    g.ammo.b.mag=2
+    run(g,12)
+    const job=g._stowed[1]
+    rewardKill(g,g.player,mode==='melee')
+    assert.equal(g.ammo.b.mag,2)
+    assert.equal(g._stowed[1],job)
+  }
+})
+
 test('Only living killers recover armor, never health, and never in training',()=>{
   const g={mpLocalSim:true}
   const actor={alive:true,hp:24,shield:3,maxShield:125}
-  assert.equal(rewardArmor(g,actor),122)
+  assert.equal(rewardKill(g,actor),122)
   assert.equal(actor.hp,24)
   assert.equal(actor.shield,125)
-  assert.equal(rewardArmor(g,actor),0)
+  assert.equal(rewardKill(g,actor),0)
   actor.alive=false;actor.shield=0
-  assert.equal(rewardArmor(g,actor),0)
+  assert.equal(rewardKill(g,actor),0)
   actor.alive=true;g.mpLocalSim=false
-  assert.equal(rewardArmor(g,actor),0)
+  assert.equal(rewardKill(g,actor),0)
   assert.equal(actor.shield,0)
 })
 
