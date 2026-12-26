@@ -213,11 +213,24 @@ def match_review(p):
     p.keyboard.press('Escape')
     assert p.is_visible('#mp-end')
     p.click('#local-home')
+    # Older results store a literal name in addition to the stable weapon ID.
+    saved=p.evaluate("""()=>{
+      const key='trace.lastMatch.v2',s=JSON.parse(localStorage.getItem(key))
+      Object.assign(s.parts.at(-1),{gun:'tr9',name:'曾用名'})
+      Object.assign(s.parts.at(-2),{gun:'retired',name:'旧型号'})
+      localStorage.setItem(key,JSON.stringify(s))
+      return localStorage.getItem(key)
+    }""")
     refresh(p)
     p.click('#menu-news')
     save(p,'history')
     p.click('#past-review')
     assert p.evaluate(stat)=={**report,'source':'past'}
+    label=p.locator('#review-target')
+    assert '青弧' in label.inner_text() and '曾用名' not in label.inner_text()
+    p.click('#review-prev')
+    assert '旧型号' in label.inner_text()
+    assert p.evaluate("localStorage.getItem('trace.lastMatch.v2')")==saved
     assert p.is_visible('#review-speed')
     p.click('#review-speed')
     assert p.locator('#review-speed').get_attribute('aria-pressed')=='true'

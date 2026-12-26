@@ -4,7 +4,7 @@ import {handling,rangedDamage} from './balance.mjs'
 // Order doubles as the two rows in the loadout picker.
 export const arsenal = {
   vx9:  {name:'骤雨', role:'近身快射', mode:'全自动'},
-  tr9:  {name:'电冲', role:'能量冲锋', mode:'全自动'},
+  tr9:  {name:'青弧', role:'平稳连射', mode:'全自动'},
   kx4:  {name:'止水', role:'中距跟枪', mode:'全自动'},
   rk9:  {name:'破军', role:'重弹压枪', mode:'全自动'},
   p9:   {name:'点墨', role:'重型左轮', mode:'单发'},

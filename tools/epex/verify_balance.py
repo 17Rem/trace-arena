@@ -205,7 +205,8 @@ def check_sheet(p,out):
     p.click('#menu-weapon-data')
     slider=p.locator('#catalog-metres')
     for gun,metres,body,head,dps in [
-        ('vx9',25,10.5,15.8,178.5),('tr9',30,14.4,21.6,172.8),('sg12',18,32,32,43.73)
+        ('vx9',25,10.5,15.8,178.5),('vx9',30,9.8,14.6,166.6),
+        ('tr9',30,14.4,21.6,172.8),('sg12',18,32,32,43.73)
     ]:
         p.click('[data-catalogweapon='+gun+']')
         slider.fill(str(metres))

@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import {groupSurfaces} from './weapon-surfaces.js'
 
 test('eight distinct Chinese choices plus the separate melee slot',()=>{
-  assert.deepEqual(gunIds.map(k=>arsenal[k].name),['骤雨','电冲','止水','破军','点墨','惊雷','望月','亡妻'])
+  assert.deepEqual(gunIds.map(k=>arsenal[k].name),['骤雨','青弧','止水','破军','点墨','惊雷','望月','亡妻'])
   assert.deepEqual(Object.keys(palettes),gunIds)
   assert.equal(arsenal.kn.name,'长刃')
   assert.deepEqual(revolverSpec,{mag:8,rpm:168,body:45,head:80,reload:1.8})

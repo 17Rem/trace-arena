@@ -228,7 +228,7 @@ function projector(k,y,z,aimY){
   pointOfAim(k,aimY,z)
 }
 
-// 电冲 · compact split heat sinks, two charge rails and a removable cell.
+// 青弧 · compact split heat sinks, two charge rails and a removable cell.
 function ion(k) {
   const {block,form,tube,shell,body,dark,black,steel,trim,light}=k
   form(body,49,[-244,21,-223,33,92,36,134,20,139,-17,104,-29,14,-28,-64,-40,-112,-40,-149,-26,-222,-23,-244,-6])

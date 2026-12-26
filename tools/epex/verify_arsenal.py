@@ -9,7 +9,7 @@ from verify_targets import session
 from verify_phone import tap, Hands, hit
 
 GUNS='vx9 tr9 kx4 rk9 p9 sg12 sr50 cr7'.split()
-NAMES='骤雨 电冲 止水 破军 点墨 惊雷 望月 亡妻'.split()
+NAMES='骤雨 青弧 止水 破军 点墨 惊雷 望月 亡妻'.split()
 BODY=[12,16,13,16,45,128,110,120]
 
 # Pause the live gameplay clock only inside the page. Run the actual input,

@@ -49,7 +49,9 @@ export function bindReview(g,names,weapons){
     at=index
     $('review-prev').disabled=at===0
     $('review-next').disabled=at===list.length-1
-    const gun=(showing.mode==='duel'?deadeye[part.gun]?.name:part.name||weapons[part.gun]?.name)||'旧版武器'
+    // Replays keep a snapshot name for retired weapons. Prefer the live name for known IDs.
+    const catalog=showing.mode==='duel'?deadeye:weapons
+    const gun=(Object.hasOwn(catalog,part.gun)&&catalog[part.gun]?.name)||part.name||'旧版武器'
     const span=part.time>8?'末段 8 秒':seconds(part.time)
     set('review-target',[(at+1)+' / '+list.length,part.label,gun,span,'整段跟住 '+percent(part)].join('　·　'))
   }
