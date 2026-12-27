@@ -85,48 +85,63 @@ def native(p,out):
     ready(p)
     assert p.evaluate('__rangeGame.dotHex')==0x04ff69
     play(p,'polar',0)
-    # The clean first-person sight lives above WebGL. Test the actual page
-    # composite, then explicitly enable the 3D path for readPixels below.
+    # The native sniper glass and revolver use the WebGL reticle. The five
+    # open sights composite their marks above the new 3D housings. Check the
+    # final composite in both cases and the raw glass pixels where present.
+    def centre():
+        png=p.screenshot(clip=dict(x=636,y=356,width=8,height=8),type='png')
+        return p.evaluate("""async src=>{
+          const img=new Image()
+          img.src=src;await img.decode()
+          const ctx=document.createElement('canvas').getContext('2d')
+          ctx.drawImage(img,0,0)
+          return Array.from(ctx.getImageData(3,3,2,2).data)
+        }""",'data:image/png;base64,'+b64encode(png).decode())
+    def green(pixels):
+        return all(pixels[i+1]>max(pixels[i],pixels[i+2])+35 for i in range(0,len(pixels),4))
+    p.evaluate('__rangeGame.matchKit.clear[0]=true')
     event(p,True,2)
     p.wait_for_function("__rangeGame.gun.ads===1 && __rangeGame.scopes.hideModel('vx9')")
     p.wait_for_selector('#fitted-mark circle:visible')
-    png=p.screenshot(clip=dict(x=636,y=356,width=8,height=8),type='png')
-    pixels=p.evaluate("""async src=>{
-      const img=new Image()
-      img.src=src;await img.decode()
-      const ctx=document.createElement('canvas').getContext('2d')
-      ctx.drawImage(img,0,0)
-      return Array.from(ctx.getImageData(3,3,2,2).data)
-    }""",'data:image/png;base64,'+b64encode(png).decode())
-    assert all(pixels[i+1]>max(pixels[i],pixels[i+2])+35 for i in range(0,16,4)),pixels
+    pixels=centre()
+    assert green(pixels),pixels
     event(p,False,2)
     p.wait_for_function('__rangeGame.gun.ads===0')
     print('Gun-free sight shows the configured green dot in the page composite.')
-    samples=p.evaluate("""()=>{
-      const g=__rangeGame,a=g.gun,results=[],gfx=g.settings.gfx,initial=gfx.adsBlur
-      const aim=down=>g.canvas.dispatchEvent(new MouseEvent(down?'mousedown':'mouseup',{bubbles:true,button:2}))
-      g.player.pos.set(0,0,6);g.player.yaw=0;g.player.pitch=-.08
-      try {
-        for(const id of Object.keys(g._capacity).filter(id=>id!=='kn')){
+    samples=[]
+    ids=p.evaluate("Object.keys(__rangeGame._capacity).filter(id=>id!=='kn')")
+    for id in ids:
+        p.evaluate("""id=>{
+          const g=__rangeGame
+          g.player.pos.set(0,0,6);g.player.yaw=0;g.player.pitch=-.08
           g.activeSlot=0;g.slots=[id,id==='vx9'?'kx4':'vx9']
           g.matchKit={guns:g.slots,clear:[false,false],optics:['native','native']}
           g.setWeapon(id,true);g.resetAmmo();g.feel.reset()
-          advanceTime(720);aim(true);advanceTime(600)
-          const m=a.guns[id].userData.dot
-          for(const blur of [true,false]){
-            gfx.adsBlur=blur;g.render()
-            const gl=g.renderer.getContext(),px=new Uint8Array(4)
-            gl.readPixels(gl.drawingBufferWidth>>1,gl.drawingBufferHeight>>1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)
-            results.push([id,blur,a.ads,m.visible,m.material.color.getHexString(),...px])
-          }
-          aim(false);advanceTime(470)
-        }
-      }finally{gfx.adsBlur=initial}
-      return results
-    }""")
+          advanceTime(720)
+        }""",id)
+        event(p,True,2)
+        p.wait_for_function("__rangeGame.gun.ads===1")
+        for blur in (True,False):
+            state=p.evaluate("""([id,blur])=>{
+              const g=__rangeGame,a=g.gun
+              const mark=a.guns[id].userData.dot
+              g.settings.gfx.adsBlur=blur;g.render()
+              const gl=g.renderer.getContext(),px=new Uint8Array(4)
+              gl.readPixels(gl.drawingBufferWidth>>1,gl.drawingBufferHeight>>1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)
+              return [id,blur,a.ads,mark.visible,mark.material.color.getHexString(),g.scopes.state().frame,Array.from(px)]
+            }""",[id,blur])
+            pixels=centre()
+            samples.append([*state,pixels])
+            assert state[2:5]==[1,True,'04ff69'],state
+            if id in ('p9','cr7','sr50'):
+                assert not state[5] and green(state[6]),state
+            else:
+                assert state[5]=='native' and p.is_visible('#fitted-mark circle'),state
+            assert green(pixels),(state,pixels)
+        event(p,False,2)
+        p.wait_for_function('__rangeGame.gun.ads===0')
     (out/'native-pixels.json').write_text(json.dumps(samples,indent=1),encoding='utf8')
-    failures=[v for v in samples if v[2:5]!=[1,True,'04ff69'] or v[6]<max(v[5],v[7])+35]
-    assert len(samples)==16 and not failures,failures
+    assert len(samples)==16
     print('Native ADS hex persisted, all guns rendered green in both passes.')
 
 

@@ -1,3 +1,4 @@
+import {sightFrame} from './sight-frame.js'
 import {optics,scopeList,fitScope,scopeAngle,zoomKey,projectorGun} from './scope.mjs'
 
 const paths={
@@ -55,6 +56,7 @@ export function bindScopes(g){
   cross.append(mark)
   cross.parentElement.append(toggle)
   const high=[false,false]
+  const frame=sightFrame(g.gun)
   let saved,shape,tint,radius,opacity,shownPower,code='KeyV'
   let change=null
   const active=()=>g.mpLocalSim && !g.watching && !g.mpKillcamPlay && g.player.alive && !g.duelMode
@@ -92,7 +94,13 @@ export function bindScopes(g){
     if(e.code!==code||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
     if(!e.repeat&&switchPower()){e.stopImmediatePropagation();e.preventDefault()}
   },true)
+  function housing(id,choice=idFor(id)){
+    if(g.duelMode)return id==='rk9'?'lever':null
+    if(choice!=='native')return choice
+    return projectorGun(id)?'native':null
+  }
   function hide(){
+    frame.hide()
     if(!toggle.hidden)toggle.hidden=true
     if(!mark.hidden)mark.hidden=true
   }
@@ -110,8 +118,11 @@ export function bindScopes(g){
     }
     const choice=idFor(view.current),spec=optics[choice]
     const ads=Math.min(1,view.ads)
-    if(ads<=0||g.state!=='playing'||(!spec.low&&!clear(view.current))){hide();return}
-    if(ads<.98&&clear(view.current)){
+    const optic=housing(view.current,choice),bare=clear(view.current)
+    if(ads<=0||g.state!=='playing'||!optic||g.thirdPerson){hide();return}
+    if(!bare)frame.show(optic,ads)
+    else frame.hide()
+    if(ads<.98&&bare){
       view.pivot.position.y-=.68*ads*ads
       view.pivot.updateWorldMatrix(true,false)
     }
@@ -148,14 +159,14 @@ export function bindScopes(g){
   return {
     update,hide,
     hideModel:id=>g.gun.ads>=.98&&clear(id),
-    alternate:id=>idFor(id)!=='native'||clear(id),
+    alternate:id=>!!housing(id),
     fov(id){
       const spec=optics[idFor(id)]
       return spec.low?scopeAngle(g.hipVertical(),power(spec)):null
     },
     state(){
       const id=idFor(g.settings.weapon)
-      return {id,zoom:power(optics[id])||null,slot:g.activeSlot,key:code}
+      return {id,zoom:power(optics[id])||null,slot:g.activeSlot,key:code,frame:frame.visible?housing(g.gun.current):null}
     }
   }
 }

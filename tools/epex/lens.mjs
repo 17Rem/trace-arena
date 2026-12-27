@@ -1,5 +1,6 @@
 // Match time is the only clock on the tape. Pauses and a slow rendering
 // frame must not move impacts relative to the poses that produced them.
+import {reloadWork,leverPhase} from './deadeye.mjs'
 import {sightLine} from './duelist.mjs'
 
 const clamp=(n,l,h)=>Math.max(l,Math.min(h,n))
@@ -26,6 +27,7 @@ export function actorPose(g,b){
     sprint:bot?b.action==='sprint'&&!sliding:!sliding&&b.speed>6.2,action:b.action,
     aiming:bot?!!b.aiming:!!g.aiming,scope:bot?b.scope||0:g.gun.ads||0,
     reloading:bot?b.fdReloadT>0&&!b.crBeaming:!!g.reloading,
+    loadedWork:bot&&g.duelMode&&b.reloadStart!=null?reloadWork(b,b.reloadStart,g.roundTime):null,
     reload:bot?Math.max(0,b.fdReloadT):0,swap:bot?b._switchT:0,
     ammo:bot?b.fdMag:g.ammo[g.settings.weapon]?.mag,trigger:bot?g.roundTime-b._lastTrigger<.063:g.firing,
     fireFace:bot?b.expression==='fire':!!g.firing,
@@ -75,10 +77,13 @@ export function attachView(camera,pose,eyeHeight){
 }
 export function gunState(e,camera,weapon){
   const ss=Math.sin(e.yaw),cs=Math.cos(e.yaw),moving=!e.sliding&&!e.climbing
+  const lever=weapon.duel && weapon.id==='rk9' && e.reloading
+  const progress=e.loadedWork!=null?e.loadedWork/weapon.reloadTime:1-e.reload/weapon.reloadTime
   return {
     camera,aiming:e.aiming,viewADS:e.scope,rounds:e.ammo,trigger:!!e.trigger,
     viewSwap:clamp((e.swap||0)/.39,0,1),
-    reloading:e.reloading,viewReload:e.reloading?clamp(1-e.reload/weapon.reloadTime,.0001,.999):0,
+    reloading:e.reloading,viewReload:e.reloading&&!lever?clamp(progress,.0001,.999):0,
+    viewShell:lever ? .74*leverPhase(e.loadedWork||0,e.ammo) : undefined,firstShell:e.ammo===0,
     speed:moving?e.speed:0,moveFwd:moving?-ss*e.vx-cs*e.vz:0,moveSide:moving?cs*e.vx-ss*e.vz:0,
     sprinting:e.sprint,smokeVX:e.vx,smokeVZ:e.vz,crouch:e.crouch,sliding:e.sliding,
     airborne:e.air,grounded:!e.air,climbing:e.climbing,climbHold:e.climbing,climbMove:false,climbHang:false,
@@ -112,6 +117,7 @@ export function blendPose(a,b,ms,f){
     p.scope=mix(a.scope,b.scope,f)
     if(a.swap>0)p.swap=mix(a.swap,Math.max(0,b.swap||0),f)
     if(a.reloading===b.reloading)p.reload=mix(a.reload,b.reload,f)
+    if(a.loadedWork!=null&&b.loadedWork!=null)p.loadedWork=mix(a.loadedWork,b.loadedWork,f)
     if(a.rig&&b.rig)p.rig=a.rig.map((v,i)=>i>=3?arc(v,b.rig[i],f):mix(v,b.rig[i],f))
     if(a.beam&&b.beam)p.beam=a.beam.map((v,i)=>mix(v,b.beam[i],f))
   }

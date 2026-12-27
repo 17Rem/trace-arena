@@ -1,3 +1,4 @@
+import {boostSeconds} from './deadeye.mjs'
 import {cycleLeft} from './balance.mjs'
 
 // OW's horizontal angle is quoted at 16:9. Three expects vertical degrees.
@@ -146,6 +147,7 @@ function reloadOther(g,killer){
 
 export function rewardKill(g, killer, melee=false) {
   if (!g.mpLocalSim || !killer?.alive || killer.hp <= 0) return 0
+  if(g.duelMode)killer.reloadBoostUntil=g.roundTime+boostSeconds
   const loaded=melee?0:reloadOther(g,killer)
   const gain = Math.max(0,(killer.maxShield||0)-killer.shield)
   if(gain)killer.shield = killer.maxShield

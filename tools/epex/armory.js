@@ -73,7 +73,11 @@ export function bindArmory(g,weapons,abilities){
   const normalize=(mode,kit)=>{
     if(mode==='duel')return singleKit(kit)
     const guns=savedPair(kit?.guns)
-    return {guns,optics:fitted(guns,kit?.optics),clear:guns.map((_,i)=>kit?.clear?.[i]!==false),
+    // Earlier saves wrote clear=true to every slot even without any action.
+    // Carry forward weapons, scopes and abilities, with the new visible mount
+    // unless the player has explicitly chosen reticle-only in this version.
+    return {guns,optics:fitted(guns,kit?.optics),sightVersion:2,
+      clear:guns.map((_,i)=>kit?.sightVersion===2&&kit.clear?.[i]===true),
       ability:validAbility(mode,kit?.ability??(mode==='tdm'?'dome':'stim'))}
   }
   // New, per-mode saves keep the two loadouts and the range independent.

@@ -1,3 +1,11 @@
+#duel-haste:not([hidden]){
+  position:absolute;right:1.7%;bottom:max(16.5%,110px);pointer-events:none;
+  display:flex;align-items:center;gap:.7em;color:#a3ffe0;background:#041b22d4;
+  padding:.45em .7em;border-radius:4px;font:600 clamp(11px,1.72vh,17px)/1.2 var(--font)
+}
+#duel-haste span{font-family:var(--mono);color:#fff}
+#duel-haste i{position:absolute;bottom:0;left:0;right:0;height:2px;background:#78ffcd;transform:scaleX(var(--haste,1));transform-origin:left}
+.touch-mode #duel-haste:not([hidden]){right:50%;transform:translateX(50%);bottom:5%}
 #sg-mode .chip{white-space:nowrap}
 @media (min-width:540px) and (max-height:525px) and (max-width:800px){
  #solo-pop .mp-row:has(#sg-mode) .mp-lab{display:none}

@@ -28,7 +28,9 @@
 
 选可变镜后，开镜按 **V** 在两档之间切换。V 已绑定其他操作时，以界面显示的键为准。触屏按住瞄准后，用另一根手指点倍率。倍率按腰射视野计算，原配镜保留原有视野。搭配参考 [Apex 瞄具表](https://apexlegends.wiki.gg/wiki/2x-4x_Variable_AOG)，分划与模型在本项目中绘制。
 
-骤雨、青弧、止水、破军、惊雷默认勾选 **开镜只留准星**，完全开镜时隐藏枪身和底座。取消勾选可以看到压低的枪身。瞄准镜决定放大倍率，设置里的「准星 → 开镜」决定颜色、大小和样式。选择自定义样式时，它会替代镜内的原有分划。
+默认开镜会看到枪身、压低的底座和对应的镜框。冲锋枪、步枪、霰弹枪的原配镜和 1× 经典采用开放式上沿，全息镜、格斗家和其他倍率各有不同的轮廓。瞄准镜决定放大倍率，设置里的「准星 → 开镜」决定颜色、大小和样式。自定义准星会替代镜内分划，保留镜框。
+
+从旧版升级时会保留枪、瞄具和技能，原来的「开镜只留准星」会重置为关闭。使用骤雨、青弧、止水、破军、惊雷时，可在配装中按枪槽重新勾选，完全开镜后隐藏枪身与镜框。
 
 ## 枪法死斗
 
@@ -36,14 +38,29 @@
 
 | 武器 | 弹量 | 近距离用法 |
 | --- | ---: | --- |
-| 流光 | 30 | 自动步枪，每秒 9 发，躯干 19。按住开火练匀速跟枪与压枪。 |
+| 流光 | 30 | 自动步枪，每秒 9 发，躯干 19，头部 38。前 6 发垂直后坐力逐步增加，之后保持稳定。 |
 | 落日 | 6 | 左轮单点 70，右键极速打空余弹，速射每发 45，有散布且无爆头加成。手机点「速射」。 |
 | 星落 | 35 | 腰射自动，每发 13。开镜后蓄力 0.9 秒，躯干 12–120，满蓄力爆头 300，单枪最多消耗 5 发。 |
-| 白桦 | 12 | 杠杆步枪，腰射 35，开镜 75。逐发装填，有余弹时开火可打断装填。 |
+| 白桦 | 12 | 杠杆步枪，腰射 35，开镜 75。用黄铜色开放式瞄具，逐发装填。 |
+
+**白桦换弹**　按 R 后，首发用时 0.75 秒，之后每发 0.25 秒。开火或重新按下瞄准键可以中断装填，已经入膛的子弹会保留。空仓装填时按住开火或瞄准，首发装入就执行操作。提前松开开火键会继续装填。
+
+**快速装填**　枪法死斗中每次击杀都会获得 3 秒的换弹加速，换弹速度提高 50%。连杀刷新时间，倍率不叠加。右下角「快速装填」下方的细条显示剩余时间。加速到期后，剩下的子弹按正常速度装入。死亡时清除加速，机器人也使用这套规则。设计参考[暴雪公布的专精被动](https://overwatch.blizzard.com/en-us/news/patch-notes/live/2026/2/)。
+
+| 武器 | 普通换弹 | 全程加速 | 伤害衰减区间 |
+| --- | ---: | ---: | --- |
+| 流光 | 1.50 秒 | 1.00 秒 | 30–50 米 |
+| 落日 | 1.20 秒 | 0.80 秒 | 20–30 米，含速射 |
+| 星落 | 1.50 秒 | 1.00 秒 | 腰射 20–40 米，开镜 50–70 米 |
+| 白桦，空仓装满 | 3.50 秒 | 约 2.33 秒 | 腰射 20–40 米，开镜 30–50 米 |
+
+四把枪的伤害在对应区间内线性下降，最远保留 50%。例如流光在 30 米内躯干伤害为 19，40 米为 14.3，50 米外为 9.5。个人竞技、团队竞技保留原有伤害曲线。
+
+**枪声**　流光用短促的脉冲声，落日突出左轮的低频枪响，白桦有拉杆开合声，星落的腰射与蓄力射击各有一种声音。游戏在本地合成并缓存音效，自己和敌人的枪声分别受音量滑块控制，敌方保留距离衰减与左右定位。
 
 选枪页和游戏设置里都可以改 **开镜相对灵敏度**。以腰射转角为 100%，星落默认 **37.89%**、白桦默认 **51.47%**，分别采用 30°、40° 垂直视野。完全开镜时直接乘这个比例，普通竞技的开镜系数不会再乘一次。两个数值独立保存。
 
-开火节奏参考 [自动步枪](https://liquipedia.net/overwatch/Soldier%3A_76)、[左轮](https://liquipedia.net/overwatch/Cassidy)、[蓄力狙](https://over-patch.com/hero/en/widowmaker/abilities/) 和 [杠杆步枪](https://liquipedia.net/overwatch/Ashe) 的操作方式。相对灵敏度参考 [103° 视野下的社区换算](https://www.reddit.com/r/Competitiveoverwatch/comments/1rvmvrt)。伤害、射程与对战规则以本游戏为准。
+流光的射速、弹量、单发伤害和普通换弹时间参考[士兵 76 的重型脉冲步枪](https://over-patch.com/hero/en/soldier-76/abilities/)。其他武器参考[左轮](https://liquipedia.net/overwatch/Cassidy)、[蓄力狙](https://over-patch.com/hero/en/widowmaker/abilities/) 和 [杠杆步枪](https://liquipedia.net/overwatch/Ashe) 的操作方式。相对灵敏度参考 [103° 视野下的社区换算](https://www.reddit.com/r/Competitiveoverwatch/comments/1rvmvrt)。伤害、射程与对战规则以本游戏为准。
 
 ## 实战跟枪复盘
 
@@ -147,7 +164,8 @@ npm --prefix tools/epex test
 | 命中和枪械 | `instant.mjs`、`target-shape.mjs`、`arsenal.mjs`、`balance.mjs` | 即时命中、角色判定、射程、开镜移速和射击间隔 |
 | 后坐力 | `recoil.mjs`、`recoil-view.js` | 全自动武器逐发后坐、横跟减幅与首秒对照图 |
 | 枪法死斗 | `deadeye.mjs`、`deadeye-ui.js`、`deadeye-build.mjs` | 单枪规则、蓄力、速射、逐发装填与开镜灵敏度 |
-| 瞄准镜 | `scope.mjs`、`scope-ui.js`、`armory.js` | 枪位、兼容性、倍率与投影准星 |
+| 装填与枪声 | `duel-reload.js`、`lever-feed.js`、`deadeye-sound.mjs` | 逐颗入膛、击杀加速、枪声合成 |
+| 瞄准镜 | `scope.mjs`、`scope-ui.js`、`sight-frame.js`、`armory.js` | 枪位、兼容性、倍率、镜框与准星 |
 | 跟枪复盘 | `coach.mjs`、`tracking.mjs`、`review.js`、`review-plot.js` | 记录准星相对位置，复盘脱靶、换向和速度 |
 | 机器人 | `bot-skill.mjs`、`tactics.mjs`、`duelist.mjs`、`footwork.mjs` | 四档感知、交火决策、跟枪、身法和玩家移动控制器 |
 | 战斗反馈 | `target-face.mjs`、`sniper-trails.js`、`footsteps.mjs`、`impact.mjs` | 表情、枪线、方向脚步与命中反馈 |
@@ -192,6 +210,8 @@ python tools/epex/verify.py --channel msedge
 python tools/epex/verify_round.py --channel msedge
 python tools/epex/verify_scopes.py --channel msedge
 python tools/epex/verify_deadeye.py --channel msedge
+python tools/epex/verify_handling.py --channel msedge
+python tools/epex/verify_duel_mix.py --channel msedge
 python tools/epex/verify_trace.py --channel msedge
 python tools/epex/verify_arena.py --channel msedge --only respawn
 python tools/epex/verify_targets.py --channel msedge
@@ -215,6 +235,8 @@ python tools/epex/verify_edge_return.py
 ```
 
 `verify_scopes.py` 和 `verify_deadeye.py` 都可加 `--html TRACE.html` 直接检查下载版，覆盖压枪、瞄准镜、模拟双指操作、四把死斗武器和机器人整局。`verify_trace.py` 会模拟往返横移并操作复盘时间线。
+
+`verify_handling.py` 检查旧配装迁移、8 档帧率下的射速、手动打断、空仓装填、击杀加速及触屏操作。`verify_duel_mix.py` 用游戏音频引擎导出四把枪的开火和方位测试，保存到 `output/duel-mix/`。两项都支持 `--html TRACE.html`。
 
 `verify_recoil.py` 对比面板和实际镜头，检查横跟、压枪、切枪及手机触控。可加 `--html TRACE.html` 直接检查下载版。
 

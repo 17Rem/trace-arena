@@ -2,13 +2,35 @@
 // The patches run last so upstream changes fail at build time, not mid-match.
 export function patchDeadeye(path,src,replace){
   const patch=(a,b)=>{src=replace(src,a,b)}
+  if(path==='range/game/sound.js'){
+    src="import {duelShot,primeGuns} from 'epex-extra/deadeye-sound.mjs';\n"+src
+    patch("  shot(weapon = 'vx9', gainScale = 1) {",`  setSingleMode(on){
+    this.duelMode=on;
+    if(on)primeGuns(this);
+  }
+  shot(weapon = 'vx9', gainScale = 1, fired=null) {`)
+    patch('    gainScale *= SELF_SHOT_GAIN;',`    gainScale *= SELF_SHOT_GAIN;
+    if(duelShot(this,weapon,gainScale,fired))return;`)
+    patch('    const near = Math.max(0, Math.min(1, 1 - lp / 45));',`    const near = Math.max(0, Math.min(1, 1 - lp / 45));
+    if(duelShot(this,weapon,OTHER_SHOT_GAIN*this.enemyVolume,null,origin,SoundKit.EnemyShotSpatial,near))return;`)
+    patch('  _sample(buf, { gain = 0.45,','  _sample(buf, { shaped=false, gain = 0.45,')
+    patch(`    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);`,`    if(shaped)g.gain.setValueAtTime(gain,t);
+    else{
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    }`)
+  }
   if(path==='range/game/feel.js'){
+    src="import {pulseKick} from 'epex-extra/deadeye.mjs';\n"+src
     patch('    if(handling[w.id]?.cycle)return precisionCone',`    if(w.duel)return ads?0:w.spreadHip+this.spread;
     if(handling[w.id]?.cycle)return precisionCone`)
     patch('    if (now < this.cycles[w.id]?.until)', '    if (!w.duel && now < this.cycles[w.id]?.until)')
     patch('    startCycle(this,w,now);','    if(!w.duel)startCycle(this,w,now);')
     patch('    if(ctx.deterministic){',`    if(w.duel){
-      const up=w.id==='kx4'?(this.idx<=3?.09:.17):w.fan?.48:w.id==='sr50'&&!ads?.08:0;
+      const up=w.id==='kx4'?pulseKick(this.idx):w.fan?.48:w.id==='sr50'&&!ads?.08:0;
       pitch=up*recScale;
       yaw=w.fan?rndR(-.22,.22)*recScale:0;
       this.pitch+=pitch*DEG;
@@ -19,6 +41,14 @@ export function patchDeadeye(path,src,replace){
     patch('this.el.wMode.textContent=fireMode(w);','this.el.wMode.textContent=w.duelInfo||fireMode(w);')
   }
   if(path==='range/game/gun.js'){
+    src="import {feedLever} from 'epex-extra/lever-feed.js';\n"+src
+    patch('    if (this.shellT > 0) {\n      this.shellT += dt / this.shellDur;', `    if(model?.userData.lever){
+      this.shellT=state.viewShell??0;
+      feedLever(this,model,state,handL);
+    }else if (this.shellT > 0) {
+      this.shellT += dt / this.shellDur;`)
+    patch('    const kickZ = isRifle ? baseKickZ : (w.vmKickZ ?? baseKickZ);',
+      `    const kickZ = w.duel && w.id==='kx4' ? .097 : isRifle ? baseKickZ : (w.vmKickZ ?? baseKickZ);`)
     // Keep normal and single-weapon models in separate caches. Instantiate the
     // second set on first use only and detach it outside the match.
     patch('  setReticle({ size =',`  duelModels(on,ids) {
@@ -45,8 +75,6 @@ export function patchDeadeye(path,src,replace){
     patch('  if (!b.knife) batchGunMeshes(id, g);',"  if(!b.knife)batchGunMeshes(spec.duel?'duel-'+id:id,g);")
     patch("    if(this.current==='p9')indexDrum(this.guns.p9);",`    if(this.current==='p9')indexDrum(this.guns.p9);
     if(w.duel&&this.current==='rk9')this.guns.rk9.userData.lever.elapsed=0;`)
-    patch('const mat = new THREE.MeshStandardMaterial({ color: 0xd2452f, metalness: 0.35, roughness: 0.55 });',
-      'const mat = new THREE.MeshStandardMaterial({ color:w.duel?0xd9a257:0xd2452f, metalness:w.duel?.72:.35, roughness:.55 });')
     patch('    const adsDur = adsTimeFor(w?.kind);','    const adsDur = w?.zoomTime ?? adsTimeFor(w?.kind);')
     patch("    if (this.current === 'sr50') {\n      // 拉栓", "    if (this.current === 'sr50' && !w.duel) {\n      // 拉栓")
   }
@@ -76,7 +104,8 @@ export function patchDeadeye(path,src,replace){
   patch('  get aiming() {','  get aiming() {\n    if(this.duelMode&&!WEAPONS[this.settings.weapon]?.adsVertical)return false;')
   patch('    this.updatePickups(dt);','    this.updatePickups(dt);\n    if(this.duelMode)this.deadeye.step(dt);')
   patch("      if (this.settings.weapon === 'sg12' && isClick && this.ammo.sg12?.mag>0) this.cancelReload();",
-    "      if(this.shellReload && isClick && this.ammo[this.settings.weapon]?.mag>0)this.cancelReload();")
+    "      if(this.duelMode&&isClick){if(!this.deadeye.loader.interrupt('fire'))return false;}\n"+
+    "      else if(this.shellReload && isClick && this.ammo[this.settings.weapon]?.mag>0)this.cancelReload();")
   patch('    const w = WEAPONS[id];\n    const slot = this.ammo[id];\n    if (!slot) return false;',`    const base=WEAPONS[id];
     const w=this.duelMode?this.deadeye.sample(base):base;
     const slot=this.ammo[id];
@@ -84,14 +113,32 @@ export function patchDeadeye(path,src,replace){
   patch('    const perShot = w.ammoPerShot || 1;',`    const perShot = w.duel?Math.max(1,Math.min(slot.mag,w.ammoPerShot)):(w.ammoPerShot||1);`)
   patch('instantShot(this,eye,pdir,tracerOrigin,footBox,null,w.dmgBody,segSphere,armorTierFor,batch);',
     'instantShot(this,eye,pdir,tracerOrigin,footBox,null,w.dmgBody,segSphere,armorTierFor,batch,w.duel?w:null);')
+  patch('    else this.audio.shot(id, this.settings.audio.shotVol);','    else this.audio.shot(id,this.settings.audio.shotVol,w.duel?w:null);')
   patch('    slot.mag -= perShot;\n    if(!slot.mag)this.dropEmptySight();',`    slot.mag -= perShot;
     if(w.duel)this.deadeye.fired(w,slot.mag);
     if(!slot.mag)this.dropEmptySight();`)
+  patch("      if (wid === 'sg12') {\n        // 霰弹枪逐发塞弹",`      if(w?.duel&&wid==='rk9'){
+        this.gun.reloadT=0;
+        this.gun.onShellIn=null;
+        this.gun.shellMode=true;
+      }else if (wid === 'sg12') {
+        // 霰弹枪逐发塞弹`)
   patch('    this.reloadWeapon = id;\n    if (id === \'sg12\') {',`    this.reloadWeapon = id;
-    if (id==='sg12' || (w.duel&&id==='rk9')) {
-      if(w.duel)this.gun.shellDur=.75/.74;`)
-  patch('      this.gun.shellInsert();   // 重启下一颗',`      if(w.duel)this.gun.shellDur=.25/.74;
-      this.gun.shellInsert();   // 重启下一颗`)
+    if (id==='sg12' || (w.duel&&id==='rk9')) {`)
+  patch('      this.gun.onShellIn = () => this._onSgShellIn();\n      this.feel.clear();',`      this.gun.onShellIn = () => this._onSgShellIn();
+      const next=this.feel.nextDue;
+      this.feel.clear();
+      if(w.duel){
+        this.feel.nextDue=next;
+        this.deadeye.loader.begin();
+      }`)
+  patch('    this.gun.reloadDur = w.reloadTime;', '    this.gun.reloadDur = w.reloadTime;\n    if(w.duel)this.deadeye.loader.begin();')
+  patch('    this.gun.endShellReload();   // 左手回护木', '    if(this.gun.shellProp)this.gun.shellProp.visible=false;\n    this.gun.endShellReload();   // 左手回护木')
+  patch('    this.gun.onShellIn = null;   // 断开塞入回调', '    if(this.duelMode&&this.gun.shellMode)this.gun.endShellReload();\n    this.gun.onShellIn = null;   // 断开塞入回调')
+  patch('    this.roundTime += dt;', '    this.roundTime += dt;\n    if(this.duelMode)this.deadeye.loader.step();')
+  patch('    this.gun.update(dt, gunState);','    if(this.duelMode)this.deadeye.loader.pose(gunState);\n    this.gun.update(dt, gunState);')
+  patch('    const progress = !loading ? 0 : shell', '    const progress = !loading ? 0 : this.duelMode ? this.deadeye.loader.progress() : shell')
+  patch('      p.speed=0;p.sprinting=false;p.externalUpd=null;', '      if(this.duelMode)this.deadeye.reset();\n      p.speed=0;p.sprinting=false;p.externalUpd=null;')
   patch('    if (this.reloading && now >= this.reloadEnd) this.finishReload();',`    if (this.reloading && now >= this.reloadEnd) this.finishReload();
     if(this.duelMode&&this.player.alive&&!this.reloading&&!this.mpKillcamPlay&&
        this.ammo[this.settings.weapon]?.mag===0 && now-this.lastShotAt>=160)this.startReload();`)

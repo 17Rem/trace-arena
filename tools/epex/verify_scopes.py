@@ -52,12 +52,12 @@ def optics(p,out):
     p.click('[data-gun=kx4]')
     assert p.locator('#kit-scopes button').count()==7
     assert p.locator('[data-scope=native]').get_attribute('aria-pressed')=='true'
-    assert p.is_checked('#kit-clear')
-    p.uncheck('#kit-clear')
+    assert not p.is_checked('#kit-clear')
     p.click('[data-scope=aog]')
     p.click('[data-slot="1"]')
     p.click('[data-gun=kx4]')
     p.click('[data-scope=classic]')
+    p.check('#kit-clear')
     p.click('#kit-swap')
     assert p.evaluate('__rangeGame.armory.state().optics')==['classic','aog']
     assert p.evaluate('__rangeGame.armory.state().clear')==[True,False]
@@ -175,7 +175,8 @@ def touch(channel,source,out):
         p.fill('#sg-bots','0')
         tap(p,'#sg-start')
         tap(p,'[data-gun=tr9]')
-        assert p.is_checked('#kit-clear')
+        assert not p.is_checked('#kit-clear')
+        tap(p,'#kit-clear')
         tap(p,'[data-scope=variable]')
         tap(p,'#kit-deploy')
         p.wait_for_function("__rangeGame.state==='playing'&&__rangeGame.roundTime>.7")

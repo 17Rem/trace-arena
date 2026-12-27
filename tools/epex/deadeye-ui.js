@@ -1,3 +1,4 @@
+import {duelLoader} from './duel-reload.js'
 import {deadeye,singles,matchWeapon,relative,aimGain,trigger,feedCharge,recoverTime} from './deadeye.mjs'
 
 const $=id=>document.getElementById(id)
@@ -53,7 +54,8 @@ export function bindDeadeye(g,weapons){
   $('crosshair').parentElement.append(charge)
   const bar=charge.querySelector('i'),count=charge.querySelector('span')
   let last=-1,level=0,recover=0,fan=false,fanPending=false,held=false
-  let shellDur,lastTouchId
+  const loader=duelLoader(g,weapons)
+  let lastTouchId
   function touchAim(id){
     if(!g.touch?.root||lastTouchId===id)return
     lastTouchId=id
@@ -68,20 +70,20 @@ export function bindDeadeye(g,weapons){
     try{localStorage.setItem(key,JSON.stringify(zoom))}catch{}
   }
   for(const id of zoomIds)zoom[id]=relative(id,stored[id])
-  function reset(){
+  function stopFire(){
     level=recover=0
-    held=fan=fanPending=false
+    fan=fanPending=false
     last=-1
     charge.hidden=true
   }
+  function reset(){stopFire();held=false;loader.reset()}
   function mode(on){
     reset()
     if(!!g.duelMode===on)return
     g.duelMode=on
+    g.audio.setSingleMode(on)
     if(!on)touchAim(null)
     document.body.classList.toggle('in-deadeye',on)
-    if(on)shellDur=g.gun.shellDur
-    else if(shellDur)g.gun.shellDur=shellDur
     for(const id of singles){
       if(on){saved[id]=weapons[id];weapons[id]=matchWeapon(saved[id])}
       else weapons[id]=saved[id]
@@ -94,6 +96,7 @@ export function bindDeadeye(g,weapons){
   }
   function aim(pressed){
     const id=g.settings.weapon
+    if(id==='rk9'&&pressed&&!g._aimDown&&g.reloading)loader.interrupt('aim')
     if(id==='p9'&&pressed&&!held&&!g.reloading&&g.ammo.p9?.mag>0&&!fan){
       fanPending=true
     }
@@ -107,6 +110,7 @@ export function bindDeadeye(g,weapons){
     return trigger(w,scoped,level,w.id==='p9'&&(fanPending||fan))
   }
   function fired(shot,left){
+    loader.fired()
     if(shot.id==='sr50'&&shot.scoped){
       level=0
       recover=recoverTime
@@ -117,7 +121,7 @@ export function bindDeadeye(g,weapons){
     const id=g.settings.weapon
     if(g.touchActive)touchAim(id)
     if(!g.player.alive || g.mpKillcamPlay || g.watching || g.reloading){
-      reset()
+      stopFire()
       return
     }
     if(id==='p9'&&(fan||fanPending)){
@@ -136,8 +140,8 @@ export function bindDeadeye(g,weapons){
       count.textContent=value+'%'
     }
   }
-  return {mode,reset,zoom,setZoom,aim,sample,fired,step,
+  return {mode,reset,loader,zoom,setZoom,aim,sample,fired,step,
     defaults:()=>zoomIds.forEach(id=>setZoom(id,deadeye[id].relative)),
     gain:()=>aimGain(g.settings.weapon,zoom[g.settings.weapon],g.gun.ads),
-    state:()=>({level,recover,fan,zoom:{...zoom}})}
+    state:()=>({level,recover,fan,zoom:{...zoom},boost:loader.boost(),loading:g.reloading?loader.progress():null})}
 }

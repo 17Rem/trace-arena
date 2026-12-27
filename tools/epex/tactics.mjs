@@ -1,3 +1,4 @@
+import {reloadWork,loadedRounds} from './deadeye.mjs'
 import {mapNavigation,distance} from './navigation.mjs'
 import {STOW_SECONDS} from './combat.mjs'
 import {track,newSight,precisionGun,inView} from './duelist.mjs'
@@ -17,6 +18,8 @@ export function resetPlan(b,time) {
     intent:'patrol',sideAt:time,evade:time+chance(.56,1.64),swapAt:time,
     vitality:b.hp+b.shield,last:null,noise:null,cover:null,guard:time}
   b._stowedBot=null
+  b.reloadBoostUntil=0
+  b.reloadStart=null
   b._mpTarget=null
   b._targetScanAt=0
   b._heardShot=-Infinity
@@ -121,6 +124,19 @@ function manageGuns(b,q,t,d,target,weapons) {
   if(b._stowedBot && t>=b._stowedBot.at) {
     b._matchMags[b._stowedBot.id]=weapons[b._stowedBot.id].mag
     b._stowedBot=null
+  }
+  if(weapon.duel && b.reloadStart!=null){
+    if(weapon.id==='rk9'){
+      // Resume the fight when a target comes into view and a round is ready.
+      b.fdMag=Math.min(weapon.mag,loadedRounds(reloadWork(b,b.reloadStart,t)))
+      if((b.fdMag && target && d<=44)||b.fdMag===weapon.mag)b.fdReloadT=0
+    }
+    if(b.fdReloadT<=1e-8){
+      if(weapon.id!=='rk9')b.fdMag=weapon.mag
+      b.reloadStart=null
+      b.fdReloadT=0
+      b.reloadPose=false
+    }
   }
   if(b.fdMag<1 && b.fdReloadT<=0) b.fdMag=weapon.mag
   if (!second || b._switchT>0 || b.crBeaming || t<q.swapAt)return

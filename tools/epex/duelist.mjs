@@ -1,7 +1,7 @@
 // One view axis for the hit test, recorded shots and spectator camera.
 // Error comes from perception, delayed correction and motion, never a second roll
 // between the reticle and the shot (except physical shotgun pellets).
-import {feedCharge,recoverTime,trigger} from './deadeye.mjs'
+import {feedCharge,recoverTime,trigger,reloadDelay} from './deadeye.mjs'
 import {skills} from './bot-skill.mjs'
 import {pelletRay,precisionCone} from './balance.mjs'
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
@@ -218,5 +218,10 @@ export function squeeze(b,dt,ctx,target,d,gun,eyeHeight) {
   const dmg=gun.dmgBody*(gun.falloff?.find(([to])=>d<=to)?.[1]??1)
   // Keep the central ray even for a shotgun. Its pellets are stored separately.
   pellets.forEach((pd,i)=>ctx.fireEnemy(b,eye,pd,dmg,gun.id,i>0,target,pellets))
-  if(!b.fdMag)b.fdReloadT=gun.reloadTime+(b.crBeaming?gun.laserDur:0)
+  if(!b.fdMag){
+    if(gun.duel){
+      b.reloadStart=ctx.game.roundTime
+      b.fdReloadT=reloadDelay(b,b.reloadStart,gun.reloadTime)
+    }else b.fdReloadT=gun.reloadTime+(b.crBeaming?gun.laserDur:0)
+  }
 }
