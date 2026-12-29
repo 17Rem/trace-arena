@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {rewardKill} from './combat.mjs'
 import {deadeye,duelDamage,trigger,matchWeapon,pulseKick,reloadWork,reloadDelay,loadedRounds,leverPhase} from './deadeye.mjs'
-import {impulse} from './deadeye-sound.mjs'
-import {gunState} from './lens.mjs'
+import {existsSync,readFileSync} from 'node:fs'
+import {decodeGuns,duelFrames,duelShot,fireVoice,previewGun} from './deadeye-sound.mjs'
+import {gunState,recordRay} from './lens.mjs'
 
 test('Deadeye falloff stays linear to 50% through every primary and alternate trigger',()=>{
   for(const [id,zoom,fan,a,b] of [
@@ -81,17 +82,99 @@ test('First-person replay keeps the lever per-round phase and magazine reload pr
   assert.equal(pulse.viewShell,undefined)
 })
 
-test('All new fire cues are deterministic, distinct, tapered and free of DC offsets',()=>{
-  const all=new Set()
-  for(const name of ['kx4','p9','rk9','sr50','burst'])for(let i=0;i<3;i++){
-    const data=impulse(name,i)
-    assert.deepEqual(data,impulse(name,i))
-    assert.equal(Math.abs(data.at(-1)),0)
-    let peak=0,sum=0
-    for(const v of data){peak=Math.max(peak,Math.abs(v));sum+=v}
-    assert(peak>.5&&peak<=1.05)
-    assert(Math.abs(sum/data.length)<.008)
-    all.add(data.slice(8,28).join())
+test('Replay events retain alternate fire without storing the whole weapon',()=>{
+  let event
+  const g={mpLocalSim:true,duelMode:true,mp:{},settings:{},kcHistory:{event:(type,e)=>{event=e}}}
+  const ray={x:0,y:0,z:1,distanceTo:()=>3}
+  for(const [id,style,want] of [
+    ['kx4',{},'kx4'],['p9',{},'p9'],['p9',{fan:true},'fan'],
+    ['rk9',{scoped:true},'rk9'],['sr50',{scoped:false},'burst'],['sr50',{scoped:true},'sr50']
+  ]){
+    g.settings.weapon=id
+    assert.equal(fireVoice(id,style),want)
+    recordRay(g,null,ray,ray,ray,null,style)
+    assert.equal(fireVoice(event.weapon,event.fireStyle),want)
+    assert.deepEqual(Object.keys(event.fireStyle).sort(),['fan','scoped'])
   }
-  assert.equal(all.size,15)
+  assert.equal(fireVoice('vx9'),null)
+  assert.equal(fireVoice('burst'),null)
+})
+
+function fakeKit(){
+  const plays=[]
+  const duelBank=Object.fromEntries(['kx4','rk9','p9','sr50','fan','burst'].map(name=>
+    [name,{buffers:[0,1,2].map(i=>({name,i,duration:.2})),local:0,remote:0}]))
+  return {plays,duelBank,init(){},localVolume:1,ctx:{},enabled:true,master:{gain:{value:1}},
+    _sample(buf,opts){plays.push({...buf,...opts})}}
+}
+
+test('Auditioning follows the local fader and does not switch modes or consume live variants',()=>{
+  const k=fakeKit()
+  assert.equal(duelShot(k,'kx4',1),false)
+  for(const [id,names] of [['kx4',Array(6).fill('kx4')],['p9',['p9',...Array(6).fill('fan')]],
+     ['rk9',['rk9','rk9']],['sr50',['burst','burst','burst','burst','sr50']]]){
+    k.plays.length=0
+    const length=previewGun(k,id,.83)
+    assert.deepEqual(k.plays.map(x=>x.name),names)
+    assert(k.plays.every((x,i)=>x.group==='duel-demo'&&(!i||x.when>k.plays[i-1].when)))
+    assert(length>k.plays.at(-1).when)
+    assert.equal(k.duelMode,undefined)
+    assert.equal(k.duelBank[id].local,0)
+  }
+  k.plays.length=0
+  k.localVolume=0
+  assert.equal(previewGun(k,'p9',.83),0)
+  k.localVolume=1
+  k.enabled=false
+  assert.equal(previewGun(k,'kx4',.83),0)
+  k.enabled=true;k.master.gain.value=0
+  assert.equal(previewGun(k,'sr50',.83),0)
+  assert.equal(k.plays.length,0)
+})
+
+test('Each trigger uses one source. Near, distant and alternate fire rotate independently',()=>{
+  const k=fakeKit()
+  k.duelMode=true
+  for(const pos of [null,{},null,null,{},null])duelShot(k,'p9',.9,null,pos)
+  assert.deepEqual(k.plays.map(x=>x.i),[0,0,1,2,1,0])
+  assert(k.plays.every(x=>x.shaped&&!x.group))
+  assert(k.plays[1].lowpass>0&&!k.plays[0].lowpass)
+  assert(duelShot(k,'p9',.9,{fan:true}))
+  assert.equal(k.plays.at(-1).name,'fan')
+  assert.equal(k.plays.at(-1).i,0)
+  k.duelMode=false
+  assert.equal(duelShot(k,'p9',.9),false)
+  assert.equal(k.plays.length,7)
+})
+
+test('All 18 gun takes have immediate, distinct attacks, short fades, headroom and no DC',t=>{
+  const file=new URL('./foley/duel.wav',import.meta.url)
+  if(!existsSync(file))return t.skip('Optional local gun bank')
+  const ctx={createBuffer(ch,n,rate){
+    assert.equal(ch,1)
+    assert.equal(rate,24000)
+    const data=new Float32Array(n)
+    return {getChannelData:()=>data,copyToChannel:x=>data.set(x)}
+  }}
+  const raw=readFileSync(file).subarray(44)
+  assert.equal(raw.length,duelFrames*2)
+  const bank=decodeGuns(ctx,raw.toString('base64'))
+  const attacks=new Set()
+  for(const {buffers} of Object.values(bank)){
+    assert.equal(buffers.length,3)
+    for(const buffer of buffers){
+      const data=buffer.getChannelData(0)
+      assert.equal(data[0],0)
+      assert.equal(data.at(-1),0)
+      let peak=0,sum=0
+      for(const v of data){peak=Math.max(peak,Math.abs(v));sum+=v}
+      assert(peak>.75&&peak<.99)
+      assert(Math.abs(sum/data.length)<.002)
+      assert(data.subarray(0,120).some(x=>Math.abs(x)>.3))
+      assert(data.subarray(-24).every(x=>Math.abs(x)<.01))
+      attacks.add(data.slice(8,128).join())
+    }
+  }
+  assert.equal(attacks.size,18)
+  assert.throws(()=>decodeGuns(ctx,raw.subarray(2).toString('base64')),/Invalid Deadeye/)
 })

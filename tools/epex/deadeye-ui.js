@@ -26,7 +26,28 @@ export function aimFields(parent,group,g){
   return box
 }
 export function singlePicker(g,images,pick){
-  const grid=$('single-guns')
+  const grid=$('single-guns'),listen=$('single-listen')
+  let selected,timer
+  function label(text,active=false){
+    listen.querySelector('span').textContent=text
+    listen.setAttribute('aria-pressed',String(active))
+    listen.title=deadeye[selected].name+' · '+text
+    listen.setAttribute('aria-label',listen.title)
+  }
+  function stop(){
+    clearTimeout(timer)
+    g.audio.stopGroup('duel-demo',.018)
+    if(selected)label('试听枪声')
+  }
+  listen.onclick=()=>{
+    if(listen.getAttribute('aria-pressed')==='true')return stop()
+    clearTimeout(timer)
+    const duration=g.audio.previewGun(selected)
+    label(duration?'停止试听':'当前静音',duration>0)
+    timer=setTimeout(stop,(duration||1.25)*1000)
+  }
+  $('armory').addEventListener('close',stop)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
   for(const id of singles){
     const d=deadeye[id],item=document.createElement('button')
     item.dataset.single=id
@@ -37,6 +58,8 @@ export function singlePicker(g,images,pick){
   }
   aimFields($('single-kit'),'single',g)
   return id=>{
+    selected=id
+    stop()
     for(const btn of grid.children)btn.setAttribute('aria-pressed',String(btn.dataset.single===id))
     const d=deadeye[id]
     $('single-stats').textContent=d.summary

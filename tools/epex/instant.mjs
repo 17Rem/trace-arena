@@ -36,7 +36,7 @@ export function instantShot(g,origin,dir,visual,skip,shooter,damage,sphere,tier,
   if(g._goalMet || g.mpKillcamPlay || (shooter && !shooter.alive))return
   const hit=cast(g,origin,dir,shooter,256,skip,sphere)
   const {actor,point,isHead,normal}=hit
-  if(g.mpLocalSim)recordRay(g,shooter,origin,dir,point,batch)
+  if(g.mpLocalSim)recordRay(g,shooter,origin,dir,point,batch,shot)
   // Batch the lines. Only these visual streaks persist beyond the trigger.
   if(g.settings.gfx.tracers!==false){
     if(g.watching && shooter===g.bots[g.watchSlot])g.spectator.tracer(point)

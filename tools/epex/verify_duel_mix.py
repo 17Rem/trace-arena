@@ -4,20 +4,28 @@ from pathlib import Path
 from lab import fresh,play,ROOT,STANDALONE
 from verify_arena import leave
 
-MIX="""async ()=>{
+MIX="""async scenario=>{
   const g=__rangeGame, live=g.audio,rate=48000
-  const ctx=new OfflineAudioContext(2,rate*11,rate),advance=ctx.resume.bind(ctx)
+  const menu=scenario==='preview',fight=scenario==='fight'
+  const seconds=menu?6.45:fight?8:11
+  const ctx=new OfflineAudioContext(2,Math.round(rate*seconds),rate),advance=ctx.resume.bind(ctx)
   ctx.resume=()=>Promise.resolve()
   const master=ctx.createGain(),comp=ctx.createDynamicsCompressor()
   master.gain.value=live.master.gain.value
   comp.threshold.value=-18;comp.ratio.value=6;master.connect(comp);comp.connect(ctx.destination)
   const kit=Object.assign(Object.create(Object.getPrototypeOf(live)),live,{
-    ctx,master,_enemyShotAt:new Map(),duelBank:null
+    ctx,master,_groups:{},_enemyShotAt:new Map(),duelBank:null
   })
   const cam=g.camera.clone()
   cam.position.set(0,0,0);cam.rotation.set(0,0,0)
   kit.updateListener(cam)
-  const events=[
+  const events=menu?[
+    [.15,'kx4'],[1.18,'p9'],[3.12,'rk9'],[4.57,'sr50']
+  ]:fight?[
+    [.10,'step'],[.35,'kx4',11,1/9],[1.79,'p9',3,.5],
+    [3.42,'rk9',5,.25],[5.08,'sr50',6,.1,'hip'],[6.25,'sr50'],
+    [7.1,'step']
+  ]:[
     [.1,'kx4'],[.58,'kx4',9,1/9],
     [1.85,'p9'],[2.45,'p9',6,.12,'fan'],
     [3.62,'rk9'],[4.24,'rk9',3,.25],
@@ -28,21 +36,34 @@ MIX="""async ()=>{
   let count=0
   const one=kit._sample.bind(kit)
   kit._sample=(buf,opt)=>{
-    if(!opt.shaped)throw Error('Unrelated sample reached Deadeye gun mix')
-    count++;return one(buf,opt)
+    if(opt.shaped)count++
+    else if(!fight)throw Error('Unrelated sample reached Deadeye gun mix')
+    return one(buf,opt)
   }
-  kit._pick=()=>{throw Error('Deadeye shot fell back to the standard sample bank')}
+  if(!fight)kit._pick=()=>{throw Error('Deadeye shot fell back to the standard sample bank')}
   const gates=[]
   for(const [start,id,n=1,dt=0,style] of events){
     for(let i=0;i<n;i++){
       const t=start+i*dt
       gates.push(ctx.suspend(t).then(()=>{
-        if(id==='mute'){
+        if(menu){
+          if(!kit.previewGun(id))throw Error('Silent audition')
+        }else if(id==='step'){
+          kit.enemyStep(cam.position.clone().set(-3,0,-3),true,cam)
+        }else if(id==='mute'){
           kit.localVolume=kit.enemyVolume=0
           kit.shot('kx4',0);kit.enemyShot(cam.position,'sr50','mute')
         }else if(typeof style==='number'){
           kit.enemyShot(cam.position.clone().set(style*.8,0,-Math.abs(style)*.6),id,id)
-        }else kit.shot(id,kit.localVolume,{fan:style==='fan',scoped:style!=='hip'})
+        }else{
+          if(fight){
+            if(i%3===2)kit.enemyStep(cam.position.clone().set(5,0,-3),true,cam)
+            if(i===1)kit.enemyShot(cam.position.clone().set(-7,0,-6),'p9','left')
+            if(i===3)kit.enemyShot(cam.position.clone().set(9,0,-6),'rk9','right')
+            if(i>0||n===1)kit.hit(false,i<3)
+          }
+          kit.shot(id,kit.localVolume,{fan:style==='fan',scoped:style!=='hip'})
+        }
         return advance()
       }))
     }
@@ -70,22 +91,31 @@ MIX="""async ()=>{
   return {peak,count,levels,wav:btoa(data)}
 }"""
 
-def check(p,folder):
-    play(p,mode='duel',field='court',bots=0)
-    p.wait_for_function('__rangeGame.audio.ctx && !!__rangeGame.audio.duelBank')
-    result=p.evaluate(MIX)
-    with wave.open(str(folder/'single-kit.wav'),'wb') as w:
+def render(p,folder,scenario):
+    result=p.evaluate(MIX,scenario)
+    with wave.open(str(folder/(scenario+'.wav')),'wb') as w:
         w.setparams((2,2,48000,0,'NONE',''))
         w.writeframes(base64.b64decode(result.pop('wav')))
-    print(result,flush=True)
+    print(scenario,result,flush=True)
+    assert .04<result['peak']<.92
+    return result
+
+def check(p,folder):
+    play(p,mode='duel',field='court',bots=0)
+    p.wait_for_function('!!__rangeGame.audio.duelBank && !!__rangeGame.audio.samples?.hitFlesh?.length')
+    result=render(p,folder,'single-kit')
     levels=result['levels']
-    assert result['count']==33 and .04<result['peak']<.92
+    assert result['count']==33
     assert levels[-1][3]<-95 and all(-55<row[3]<-12 for row in levels[:-1])
     assert all(row[4]*row[2]>0 and abs(row[4])>.5 for row in levels[8:13])
     # A nearby attacker is deliberately audible over your own fire. Compare
     # the same source at 6 and 24 m instead of capping the near player.
     assert levels[8][3]-levels[12][3]>6 and levels[10][3]<levels[6][3]
     assert 0<levels[6][3]-levels[0][3]<8
+    demo=render(p,folder,'preview')
+    assert demo['count']==20 and all(-45<x[3]<-18 for x in demo['levels'])
+    fight=render(p,folder,'fight')
+    assert fight['count']==33 and all(-62<x[3]<-12 for x in fight['levels'])
     # Wake up the live, muted context on a first shot. No microphone access.
     peak=p.evaluate("""async ()=>{
       const k=__rangeGame.audio,ctx=k.ctx,m=ctx.createAnalyser()

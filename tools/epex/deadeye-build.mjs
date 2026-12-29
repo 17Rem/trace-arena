@@ -3,20 +3,27 @@
 export function patchDeadeye(path,src,replace){
   const patch=(a,b)=>{src=replace(src,a,b)}
   if(path==='range/game/sound.js'){
-    src="import {duelShot,primeGuns} from 'epex-extra/deadeye-sound.mjs';\n"+src
+    src="import {duelShot,primeGuns,previewGun} from 'epex-extra/deadeye-sound.mjs';\n"+src
     patch("  shot(weapon = 'vx9', gainScale = 1) {",`  setSingleMode(on){
     this.duelMode=on;
     if(on)primeGuns(this);
   }
+  previewGun(id){return previewGun(this,id,SELF_SHOT_GAIN)}
   shot(weapon = 'vx9', gainScale = 1, fired=null) {`)
     patch('    gainScale *= SELF_SHOT_GAIN;',`    gainScale *= SELF_SHOT_GAIN;
     if(duelShot(this,weapon,gainScale,fired))return;`)
+    patch('  enemyShot(origin, weapon = null, sourceId = null) {',
+      '  enemyShot(origin, weapon = null, sourceId = null, fired=null) {')
     patch('    const near = Math.max(0, Math.min(1, 1 - lp / 45));',`    const near = Math.max(0, Math.min(1, 1 - lp / 45));
-    if(duelShot(this,weapon,OTHER_SHOT_GAIN*this.enemyVolume,null,origin,SoundKit.EnemyShotSpatial,near))return;`)
+    if(duelShot(this,weapon,OTHER_SHOT_GAIN*this.enemyVolume,fired,origin,SoundKit.EnemyShotSpatial,near))return;`)
+    // The shield transient used to mask the different weapons, especially
+    // on successive hits. Keep the same hit samples and shield-break cue.
+    patch('    gainScale *= HIT_GAIN;',
+      '    gainScale *= HIT_GAIN * (this.duelMode ? (shield ? .56 : .82) : 1);')
     patch('  _sample(buf, { gain = 0.45,','  _sample(buf, { shaped=false, gain = 0.45,')
     patch(`    g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);`,`    if(shaped)g.gain.setValueAtTime(gain,t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);`,`    if(shaped)g.gain.value=gain;
     else{
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.003);
@@ -114,6 +121,16 @@ export function patchDeadeye(path,src,replace){
   patch('instantShot(this,eye,pdir,tracerOrigin,footBox,null,w.dmgBody,segSphere,armorTierFor,batch);',
     'instantShot(this,eye,pdir,tracerOrigin,footBox,null,w.dmgBody,segSphere,armorTierFor,batch,w.duel?w:null);')
   patch('    else this.audio.shot(id, this.settings.audio.shotVol);','    else this.audio.shot(id,this.settings.audio.shotVol,w.duel?w:null);')
+  // Keep alternate gun sounds in spectator mode and on the death camera.
+  patch('this.audio.shot(wid,this.settings.audio.shotVol);',
+    'this.audio.shot(wid,this.settings.audio.shotVol,bot?._duelShot);')
+  patch('this.audio.enemyShot(muzzle, wid || null, bot ? `bot-${bot.index}` : null);',
+    'this.audio.enemyShot(muzzle,wid||null,bot?`bot-${bot.index}`:null,bot?._duelShot);')
+  patch('this.audio.shot(wid, (this.settings.audio?.shotVol ?? 1) * 0.85);',
+    'this.audio.shot(wid,(this.settings.audio?.shotVol??1)*.85,msg.fireStyle);')
+  const thirdPerson='this.audio.enemyShot(start, wid, msg.shooter);'
+  if(src.split(thirdPerson).length!==3)throw Error('Expected victim and bystander audio paths')
+  src=src.replaceAll(thirdPerson,'this.audio.enemyShot(start,wid,msg.shooter,msg.fireStyle);')
   patch('    slot.mag -= perShot;\n    if(!slot.mag)this.dropEmptySight();',`    slot.mag -= perShot;
     if(w.duel)this.deadeye.fired(w,slot.mag);
     if(!slot.mag)this.dropEmptySight();`)

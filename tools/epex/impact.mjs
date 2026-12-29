@@ -21,7 +21,7 @@ export function pelletImpact(batch,head,res){
   batch.killed ||= res.killed
 }
 
-// Decode the footstep recording only once. Web Audio resamples at the output rate.
+// Decode the embedded mono PCM only once per bank. Web Audio resamples at the output rate.
 export function decode24(ctx,pcm){
   const raw=atob(pcm)
   const buffer=ctx.createBuffer(1,raw.length/2,24000)

@@ -242,7 +242,8 @@ with TemporaryDirectory(prefix='EPEX-') as folder, sync_playwright() as driver:
     keep=[c for c in clips if not c.stem.startswith('head_')]
     assert len(clips)==74 and len(keep)==68
     assert all((b64encode(c.read_bytes()) in bundle)==(c in keep) for c in clips)
-    assert b64encode((root/'tools/epex/foley/steps.wav').read_bytes()[44:]) in bundle
+    for bank in ('steps.wav','duel.wav'):
+        assert b64encode((root/'tools/epex/foley'/bank).read_bytes()[44:]) in bundle
     assert b'_bell' not in bundle and b'o-bellvol' not in bundle
     if opts.release:
         from package_release import DEST, release_bytes

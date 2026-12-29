@@ -56,7 +56,16 @@
 
 四把枪的伤害在对应区间内线性下降，最远保留 50%。例如流光在 30 米内躯干伤害为 19，40 米为 14.3，50 米外为 9.5。个人竞技、团队竞技保留原有伤害曲线。
 
-**枪声**　流光用短促的脉冲声，落日突出左轮的低频枪响，白桦有拉杆开合声，星落的腰射与蓄力射击各有一种声音。游戏在本地合成并缓存音效，自己和敌人的枪声分别受音量滑块控制，敌方保留距离衰减与左右定位。
+**试听枪声**　在「枪法死斗 → 选择武器」点选一把枪，再点右上角的「试听枪声」。切换武器、退出配装或进入对局都会停止试听。按 B 换装时也可以试听，弹药和复活保护时间不受影响。
+
+| 武器 | 听到的声音 |
+| --- | --- |
+| 流光 | 连续 6 发短促的电脉冲，尾音在下一发前收住 |
+| 落日 | 先听一发低沉的枪响和转轮卡扣，再听 6 发紧凑的速射 |
+| 白桦 | 两次清脆的步枪爆音，每次开火后都能听见拉杆打开、合上的两下机械声 |
+| 星落 | 先听腰射的短电弧，再听开镜射击的破空声和逐渐消散的低频尾音 |
+
+6 种开火声各有 3 个录音版本，全部内嵌在游戏里。试听和实战共用「自己的枪声」音量。敌方枪声保留距离和方向。枪法死斗里的打甲、打肉声略微调低，破甲声不变。
 
 选枪页和游戏设置里都可以改 **开镜相对灵敏度**。以腰射转角为 100%，星落默认 **37.89%**、白桦默认 **51.47%**，分别采用 30°、40° 垂直视野。完全开镜时直接乘这个比例，普通竞技的开镜系数不会再乘一次。两个数值独立保存。
 
@@ -154,7 +163,7 @@ npm --prefix tools/epex ci
 npm --prefix tools/epex test
 ```
 
-这两步可以独立执行。缺少本地素材时，测试会跳过对音效采样和地图预览图的两项检查。
+这两步可以独立执行。缺少本地素材时，测试会跳过脚步、枪声和地图预览图这三项本地素材检查。
 
 ## 实现导览
 
@@ -164,7 +173,7 @@ npm --prefix tools/epex test
 | 命中和枪械 | `instant.mjs`、`target-shape.mjs`、`arsenal.mjs`、`balance.mjs` | 即时命中、角色判定、射程、开镜移速和射击间隔 |
 | 后坐力 | `recoil.mjs`、`recoil-view.js` | 全自动武器逐发后坐、横跟减幅与首秒对照图 |
 | 枪法死斗 | `deadeye.mjs`、`deadeye-ui.js`、`deadeye-build.mjs` | 单枪规则、蓄力、速射、逐发装填与开镜灵敏度 |
-| 装填与枪声 | `duel-reload.js`、`lever-feed.js`、`deadeye-sound.mjs` | 逐颗入膛、击杀加速、枪声合成 |
+| 装填与枪声 | `duel-reload.js`、`lever-feed.js`、`deadeye-sound.mjs` | 逐颗入膛、击杀加速、开火声与试听 |
 | 瞄准镜 | `scope.mjs`、`scope-ui.js`、`sight-frame.js`、`armory.js` | 枪位、兼容性、倍率、镜框与准星 |
 | 跟枪复盘 | `coach.mjs`、`tracking.mjs`、`review.js`、`review-plot.js` | 记录准星相对位置，复盘脱靶、换向和速度 |
 | 机器人 | `bot-skill.mjs`、`tactics.mjs`、`duelist.mjs`、`footwork.mjs` | 四档感知、交火决策、跟枪、身法和玩家移动控制器 |
@@ -181,7 +190,7 @@ npm --prefix tools/epex test
 构建需要自行准备获准使用且版本匹配的原包，放在 `public/epex/` 下，目录内应包含 `range/game/main.js` 和原有资源。构建过程在内存中应用修改。源文件中的定位片段缺失或不唯一时，构建会中止。
 
 1. 安装 Python 3、FFmpeg 和带 WebGL 2 的浏览器。以下示例使用 Microsoft Edge，也可以把 `msedge` 改为已安装的 `chrome` 或 Playwright 的 `chromium`。
-2. 执行 `python -m pip install playwright numpy`。按[音效准备说明](../tools/epex/foley/README.md)生成 `steps.wav`。也可用 `python tools/epex/foley/mix_game.py --from-game TRACE.html` 从下载的最新版单文件中恢复脚步声。
+2. 执行 `python -m pip install playwright numpy`。把 [v0.17.1 单文件](https://github.com/17Rem/trace-arena/releases/download/v0.17.1/TRACE.html) 放在根目录，执行 `python tools/epex/foley/mix_game.py --from-game TRACE.html` 恢复 `steps.wav` 与 `duel.wav`。详见[音效准备说明](../tools/epex/foley/README.md)。
 3. 第一次构建时，先生成带占位图的本地单文件，用它渲染预览图，再进行正式构建。
 
 ```sh
@@ -236,7 +245,7 @@ python tools/epex/verify_edge_return.py
 
 `verify_scopes.py` 和 `verify_deadeye.py` 都可加 `--html TRACE.html` 直接检查下载版，覆盖压枪、瞄准镜、模拟双指操作、四把死斗武器和机器人整局。`verify_trace.py` 会模拟往返横移并操作复盘时间线。
 
-`verify_handling.py` 检查旧配装迁移、8 档帧率下的射速、手动打断、空仓装填、击杀加速及触屏操作。`verify_duel_mix.py` 用游戏音频引擎导出四把枪的开火和方位测试，保存到 `output/duel-mix/`。两项都支持 `--html TRACE.html`。
+`verify_handling.py` 检查旧配装迁移、8 档帧率下的射速、手动打断、空仓装填、击杀加速及触屏操作。`verify_duel_mix.py` 通过游戏引擎导出选枪试听、开火方位和交火混音，保存到 `output/duel-mix/`。两项都支持 `--html TRACE.html`。
 
 `verify_recoil.py` 对比面板和实际镜头，检查横跟、压枪、切枪及手机触控。可加 `--html TRACE.html` 直接检查下载版。
 

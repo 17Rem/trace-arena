@@ -8,12 +8,46 @@ def pick(p,id):
     p.click(f'[data-single={id}]')
     p.click('#kit-deploy')
 
+def audition(p,out):
+    monitor="""()=>{const k=__rangeGame.audio
+      return {group:k._groups['duel-demo']?.length||0,mode:!!k.duelMode,
+        takes:Object.values(k.duelBank||{}).reduce((n,v)=>n+v.remote+v.local,0),
+        selection:JSON.parse(render_game_to_text()).kit.guns,
+        playing:document.querySelector('#single-listen').getAttribute('aria-pressed')}
+    }"""
+    listen=p.locator('#single-listen')
+    for id,n in [('kx4',6),('p9',7),('rk9',2),('sr50',5)]:
+        p.click('[data-single='+id+']')
+        assert p.evaluate(monitor)['group']==0
+        listen.click()
+        status=p.evaluate(monitor)
+        assert 0<status['group']<=n and status['selection']==[id],status
+        assert status['playing']=='true' and not status['mode'] and status['takes']==0
+        if id=='kx4':
+            listen.click()
+            assert not p.evaluate(monitor)['group']
+        if id=='sr50':
+            snapshot(p,out,'listen')
+            p.wait_for_function("document.querySelector('#single-listen').getAttribute('aria-pressed')==='false'")
+            assert not p.evaluate(monitor)['group']
+    p.evaluate('__rangeGame.audio.localVolume=0')
+    listen.click()
+    assert listen.inner_text()=='当前静音' and not p.evaluate(monitor)['group']
+    p.evaluate('__rangeGame.audio.localVolume=1')
+    listen.click()
+    p.keyboard.press('Escape')
+    p.wait_for_function("!__rangeGame.audio._groups['duel-demo']?.length")
+    assert p.is_visible('#solo-pop')
+    p.click('#sg-start')
+    print('All four loadout auditions, switching, stop, mute and Escape passed.',flush=True)
+
 def life(p,out):
     p.click('.trace-modes [data-mode=duel]')
     p.click('#menu-solo-game')
     p.click('#sg-map [data-v=court]')
     p.fill('#sg-bots','4')
     p.click('#sg-start')
+    audition(p,out)
     p.click('[data-single=sr50]')
     assert p.locator('[data-single]').count()==4 and not p.is_visible('#kit-swap')
     assert [p.input_value('#single-'+id) for id in ['sr50','rk9']]==['37.89','51.47']
@@ -24,7 +58,9 @@ def life(p,out):
         snapshot(p,out,'deadeye-'+str(w))
     p.fill('#single-sr50','43.21')
     p.locator('#single-sr50').blur()
+    p.click('#single-listen')
     enter(p)
+    assert not p.evaluate("__rangeGame.audio._groups['duel-demo'].length")
     p.evaluate("""()=>{const g=__rangeGame
        for(const b of g.bots){b.update=()=>{};b.spawnProtect=0}
        window.single=()=>[g.duelMode,g.mpMode,g.slots,g.settings.weapon,g.ammo[g.settings.weapon].mag,g._capacity[g.settings.weapon],g.gun.current,g.abilityId()]
@@ -37,6 +73,11 @@ def life(p,out):
     assert p.is_hidden('#ability-slot') and p.is_hidden('#weapon-slots')
     p.keyboard.press('b')
     assert p.is_visible('#armory')
+    p.click('[data-single=p9]')
+    before=p.evaluate("[__rangeGame.ammo.sr50.mag,__rangeGame.player.spawnProtect,__rangeGame.stats.shots]")
+    p.click('#single-listen')
+    assert p.evaluate("__rangeGame.audio._groups['duel-demo'].length>0")
+    assert before==p.evaluate("[__rangeGame.ammo.sr50.mag,__rangeGame.player.spawnProtect,__rangeGame.stats.shots]")
     pick(p,'p9')
     p.wait_for_function('__rangeGame.gun.current==="p9"&&!__rangeGame.gun.swapping()')
     for k in ['1','2','3','q','v','x']:p.keyboard.press(k)
@@ -81,6 +122,11 @@ def shooting(p,out):
     p.evaluate(RIG)
     data=p.evaluate("""()=>{
       const g=__rangeGame,read=()=>[g.stats.shots,g.stats.dmg,g.ammo[g.settings.weapon].mag,g.aiming,g.reloading]
+      const voices=[],sample=g.audio._sample.bind(g.audio)
+      g.audio._sample=(buf,opt)=>{
+        if(opt.shaped&&!opt.pos)voices.push(Object.keys(g.audio.duelBank).find(k=>g.audio.duelBank[k].buffers.includes(buf)))
+        return sample(buf,opt)
+      }
       const pose=()=>[g.camera.fov,g.lookZoomGain(.7),g.deadeye.state().level]
       const tap=()=>{mouse8(true);mouse8(false);step8(20,false)}
       const release=()=>{mouse8(false);mouse8(false,2);step8(400,false)}
@@ -104,7 +150,10 @@ def shooting(p,out):
       const lever=pose();tap();const aim=read();release()
       g.ammo.rk9.mag=5;key8('KeyR');step8(810,false);const first=read()
       step8(250,false);const next=read();tap();const cancel=read()
-      return {rifle,crit,fan,full,smg,sniper,head,lock,partial,hip,lever,aim,first,next,cancel}
+      g.audio._sample=sample
+      const heard=voices.filter((v,i)=>v!==voices[i-1])
+      if(heard.join(',')!=='kx4,p9,fan,burst,sr50,rk9')throw Error('Wrong routed samples: '+heard)
+      return {heard,rifle,crit,fan,full,smg,sniper,head,lock,partial,hip,lever,aim,first,next,cancel}
     }""")
     print(data)
     assert data['rifle']==[9,171,21,False,False]

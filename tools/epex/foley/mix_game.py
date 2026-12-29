@@ -1,4 +1,4 @@
-"""Prepare a footstep recording for the game. Never overwrites the take."""
+"""Restore the two shipped PCM banks, or prepare a pair of new footsteps."""
 import argparse
 from base64 import b64decode
 from hashlib import sha256
@@ -33,9 +33,10 @@ def save(name,y):
 
 
 def restore_foley(html,directory=HERE):
-    """Read the original TRACE footstep clip from a local build."""
+    """Validate both banks before updating any local file."""
     expected={
         'steps.wav':(30720,'a31376bfce5b03edef9946a4381ccf1f916f361cb094d8d469f68bf73939f9d9'),
+        'duel.wav':(454656,'9c1e3f55abbb95321b95d96698f81b0a16349228b1695a17dbd043e19aa9f3d8'),
     }
     data=html.read_bytes()
     clips={}
@@ -47,7 +48,7 @@ def restore_foley(html,directory=HERE):
                 clips[name]=pcm
                 break
         else:
-            raise ValueError('Expected TRACE footstep audio not found: '+name)
+            raise ValueError('Missing or changed TRACE v0.17.1 audio bank: '+name)
     for name,pcm in clips.items():
         write_clip(directory/name,pcm)
 
@@ -92,7 +93,7 @@ def steps(take,starts):
 if __name__=='__main__':
     cli=argparse.ArgumentParser()
     cli.add_argument('concrete',type=Path,nargs='?')
-    cli.add_argument('--from-game',type=Path,help='Local TRACE HTML containing the finished footstep clip')
+    cli.add_argument('--from-game',type=Path,help='Local TRACE HTML with the finished footsteps and gun bank')
     cli.add_argument('--feet',type=float,nargs=2,default=(1.049,1.896))
     opts=cli.parse_args()
     if opts.from_game:

@@ -195,6 +195,13 @@ def phone(channel,source,out):
         p.fill('#sg-bots','0')
         tap(p,'#sg-start')
         tap(p,'[data-single=rk9]')
+        for w,ht in [(844,390),(390,844)]:
+            size(p,w,ht)
+            tap(p,'#single-listen')
+            assert p.evaluate("__rangeGame.audio._groups['duel-demo'].length>0")
+            p.screenshot(path=out/('audition-'+str(w)+'.jpg'),scale='css',quality=94)
+            tap(p,'#single-listen')
+            assert not p.evaluate("__rangeGame.audio._groups['duel-demo'].length")
         tap(p,'#kit-deploy')
         p.wait_for_function('__rangeGame.roundTime>.80 && __rangeGame.state==="playing"')
         for w,ht in [(844,390),(390,844)]:

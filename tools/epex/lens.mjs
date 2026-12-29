@@ -47,7 +47,7 @@ export function recordFrame(g,force=false){
   // Limit pose storage on very fast machines. Trigger frames are unconditional.
   g._localRecNext=t+1000/120-.001
 }
-export function recordRay(g,b,eye,dir,point,group){
+export function recordRay(g,b,eye,dir,point,group,shot=null){
   if(!g.mpLocalSim||g.watching||g.mpKillcam)return
   const id=actorId(g,b),t=stamp(g)
   const dist=eye.distanceTo(point)
@@ -58,6 +58,8 @@ export function recordRay(g,b,eye,dir,point,group){
   const central=group && b?sightLine(b,dir.clone()):dir
   const msg={t,shooter:id,weapon:b?b.fireWeapon:g.settings.weapon,
     x:eye.x,y:eye.y,z:eye.z,dx:central.x,dy:central.y,dz:central.z,wallT:dist}
+  const fired=shot||b?._duelShot
+  if(g.duelMode && fired)msg.fireStyle={fan:!!fired.fan,scoped:!!fired.scoped}
   if(group){
     group.event=msg
     msg.pellets=[[dir.x,dir.y,dir.z,dist]]

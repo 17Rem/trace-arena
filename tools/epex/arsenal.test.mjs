@@ -153,7 +153,7 @@ test('sample decoding preserves signed PCM16 boundaries',()=>{
   assert.deepEqual([...samples],[-1,-1/32768,0,1/32768,32767/32768])
 })
 
-test('the only extra audio buffer contains two independent footsteps',t=>{
+test('the footstep buffer contains two independent footsteps',t=>{
   const file=new URL('./foley/steps.wav',import.meta.url)
   if(!existsSync(file))return t.skip('Optional local audio fixture')
   const pcm=readFileSync(file).subarray(44)

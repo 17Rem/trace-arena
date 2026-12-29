@@ -26,6 +26,7 @@
 /tools/epex/foley/*
 !/tools/epex/foley/mix_cup.py
 !/tools/epex/foley/mix_game.py
+!/tools/epex/foley/mix_duel.py
 !/tools/epex/foley/README.md
 
 **/node_modules/

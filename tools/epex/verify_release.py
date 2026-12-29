@@ -49,8 +49,8 @@ def verify(channel):
     release=sample_hashes(html,channel)
     # Both magazine clips play for at most 0.4 s after the recorded offset.
     # Compare the whole usable interval and a short margin on every channel.
-    assert len(original)==84 and original.keys()==release.keys()
-    assert len([name for name in original if name.startswith('duel-')])==15
+    assert len(original)==87 and original.keys()==release.keys()
+    assert len([name for name in original if name.startswith('duel-')])==18
     assert original['footfalls-0'][1]==.48
     for key,(signature,duration) in release.items():
         assert signature==original[key][0],key
@@ -61,7 +61,7 @@ def verify(channel):
     with fresh(channel,source=html,seed=372) as p:
         play(p,'arena',bots=10)
         assert p.evaluate('__rangeGame.bots.length===10 && __rangeGame.player.alive')
-    print(channel,'HTML and ZIP match. 68 MP3, 1 PCM and 15 synthesized buffers match. Offline game entered with 10 bots.')
+    print(channel,'HTML and ZIP match. 68 MP3, 1 footstep and 18 gun buffers match. Offline game entered with 10 bots.')
 
 
 if __name__=='__main__':

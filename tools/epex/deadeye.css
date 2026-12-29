@@ -20,6 +20,20 @@
 #armory.single .kit-page>:not(header,footer,#single-kit),#armory:not(.single) #single-kit{display:none}
 #armory.single .kit-page{padding:1.55em 1.9em}
 #single-kit>.kit-label{margin:1.5em 0 .8em}
+#single-kit>.kit-label small{margin-left:auto}
+#armory #single-listen{
+ display:inline-flex;align-items:center;gap:.45em;flex-shrink:0;white-space:nowrap;
+ padding:.36em .78em;color:var(--mint);font-size:.91em!important;border-color:#6de9cf66
+}
+#single-listen i{display:flex}
+#armory #single-listen[aria-pressed=true]{background:#194b50;border-color:var(--mint)}
+@media(max-height:550px){
+ #armory #single-listen{min-height:25px;padding:.21em .67em}
+}
+@media(max-width:480px){
+ #single-kit>.kit-label{flex-wrap:wrap;gap:.4em}
+ #single-kit>.kit-label small{order:3;width:100%}
+}
 #single-guns{display:grid;grid-template-columns:1fr 1fr;gap:.65em}
 #single-guns button{
  position:relative;text-align:left;display:grid;align-items:center;gap:0 1em;
